@@ -41,6 +41,25 @@ export type TrustedDevice = z.infer<typeof trustedDevice>;
 export const E2E_FILE = "e2e.json";
 const fileOf = (home: string) => join(home, E2E_FILE);
 
+/**
+ * Membaca berkas teks, mencoba ulang beberapa kali untuk galat pemakaian SEMENTARA (Windows: antivirus atau pengindeks memegang berkas).
+ * Galat lain (mis. isi bukan JSON) tidak diulang. Tanpa ini, satu `EBUSY` sesaat bisa membuat E2E dianggap rusak.
+ */
+function readTextWithRetry(file: string): string {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      return readFileSync(file, "utf8");
+    } catch (error) {
+      lastError = error;
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES") break;
+      sleepSync(20 * (attempt + 1));
+    }
+  }
+  throw lastError;
+}
+
 export class E2eStoreError extends Error {
   constructor(message: string) {
     super(message);
@@ -54,7 +73,7 @@ export function loadE2e(home: string): StoredE2e | undefined {
   if (!existsSync(file)) return undefined;
   let parsed: z.ZodSafeParseResult<StoredE2e>;
   try {
-    parsed = StoredE2eSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
+    parsed = StoredE2eSchema.safeParse(JSON.parse(readTextWithRetry(file)));
   } catch {
     throw new E2eStoreError(`Berkas kunci E2E rusak: ${file}. Jangan dihapus begitu saja (semua HP harus dipasangkan ulang); pulihkan dari cadangan bila ada.`);
   }

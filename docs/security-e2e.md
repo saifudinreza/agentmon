@@ -169,7 +169,7 @@ Plaintext yang didekripsi (diff, isi berkas, perintah, pesan agent) **dikendalik
 Sekarang: semua event adalah JSON polos. Rencana:
 1. **Event dan pairing lama tidak punya kunci.** Satu-satunya pengguna sekarang (relay milik sendiri, satu HP) **memasangkan ulang** setelah #033 selesai; tidak ada migrasi kunci otomatis.
 2. **Jangkar penurunan versi adalah pairing, bukan pengalaman.** HP yang dipasangkan dengan protokol E2E **menolak tanpa syarat** event polos dari laptop itu (tidak ada "belum pernah melihat yang terenkripsi"). Riwayat polos lama tidak ditampilkan; yang bisa memicu aksi hanya event yang terverifikasi dan terdekripsi. Event polos lama terhapus sendiri oleh retensi 30 hari.
-3. **Perintah:** begitu satu HP berkunci terpasang, daemon menolak perintah polos (4.5). Selama tidak ada HP berkunci, perilaku lama berlaku, dan itu hanya boleh pada relay milik sendiri (gerbang rilis PRD §13).
+3. **Perintah:** begitu satu HP berkunci pernah terpasang, daemon menolak perintah polos (4.5). Sebelum laptop pernah memasangkan HP berkunci, perilaku lama berlaku, dan itu hanya boleh pada relay milik sendiri (gerbang rilis PRD §13). Mencabut HP berkunci terakhir tidak mengembalikan ke mode polos: "pernah aktif" adalah keadaan yang menetap di berkas laptop, dan kembali ke polos menuntut tindakan sadar (memasangkan ulang, atau menghapus `e2e.json` beserta `e2e-commands.json`).
 4. Urutan: (a) PWA dan daemon yang mampu E2E dirilis; (b) pairing ulang membuat kunci; (c) daemon mengenkripsi dan menandatangani, dan menolak perintah polos; (d) #035 menghentikan penyimpanan data yang tak lagi dibutuhkan relay.
 
 ## 9. Keterbatasan yang diterima dengan sadar

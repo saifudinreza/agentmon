@@ -25,7 +25,7 @@ import {
 } from "@agentmon/shared";
 import { generatePairingSecret } from "@agentmon/shared/crypto";
 import { createHash } from "node:crypto";
-import { markDeviceRevoked } from "./e2e-store";
+import { loadE2e, markDeviceRevoked } from "./e2e-store";
 import { confirmE2eDevice, confirmLegacyDevice, prepareE2eSession, type DeviceIo, type E2ePairOptions, type E2eSession } from "./pairing-e2e";
 import { renderQrForTerminal } from "./qr";
 
@@ -269,9 +269,32 @@ export async function runListDevices(options: DevicesCommandOptions): Promise<nu
 
 /** Mencabut satu HP dari laptop ini: koneksinya langsung diputus dan tokennya tidak berlaku lagi. */
 export async function runRevokeDevice(options: DevicesCommandOptions & { deviceId: string }): Promise<number> {
+  // (1) Berkas laptop adalah jalur OTORITATIF: tandai dicabut LEBIH DULU, tanpa bergantung pada relay. Relay yang jahat atau tidak
+  // terjangkau tidak boleh bisa menyembunyikan pencabutan (docs/security-e2e.md 4.7).
+  let localError: unknown;
+  let localRevoked = false;
+  if (options.e2eHome) {
+    try {
+      localRevoked = await markDeviceRevoked(options.e2eHome, options.deviceId);
+      if (!localRevoked) {
+        // Sudah dicabut sebelumnya: HP tetap tercatat di berkas laptop, jadi laptop sudah tidak mempercayainya.
+        const listed = loadE2e(options.e2eHome);
+        localRevoked = listed !== undefined && listed.devices[options.deviceId] !== undefined;
+      }
+    } catch (error) {
+      localError = error;
+    }
+  }
+  if (localError !== undefined) {
+    options.err(`Berkas kunci E2E tidak bisa diperbarui, jadi HP BELUM dicabut: ${localError instanceof Error ? localError.message : String(localError)}`);
+  }
+
+  // (2) Relay: pelengkap, supaya event baru berhenti dikirim ke HP itu. Kegagalan di sini tidak membatalkan pencabutan di laptop.
   const http = options.fetch ?? fetch;
   const base = options.relayUrl.replace(/\/+$/, "");
-  let response: Response;
+  const localOk = localRevoked && localError === undefined;
+  let relayError: string | undefined;
+  let response: Response | undefined;
   try {
     response = await http(`${base}/pair/devices/${encodeURIComponent(options.deviceId)}`, {
       method: "DELETE",
@@ -279,29 +302,25 @@ export async function runRevokeDevice(options: DevicesCommandOptions & { deviceI
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    options.err("Relay tidak terjangkau. HP BELUM dicabut. Periksa AGENTMON_RELAY_URL dan koneksi internet, lalu coba lagi.");
-    return 1;
+    relayError = "Relay tidak terjangkau.";
   }
-  if (response.status === 401) {
-    options.err("Relay menolak token laptop ini (AGENTMON_RELAY_TOKEN). HP BELUM dicabut.");
-    return 1;
+  if (response) {
+    if (response.status === 401) relayError = "Relay menolak token laptop ini (AGENTMON_RELAY_TOKEN).";
+    else if (response.status === 404) {
+      relayError = localOk
+        ? "Relay tidak mengenal HP dengan nomor itu."
+        : "Tidak ada HP dengan nomor itu yang terpasang di laptop ini. Lihat daftarnya dengan: devices";
+    } else if (!response.ok) relayError = `Relay gagal mencabut (kode ${response.status}).`;
   }
-  if (response.status === 404) {
-    options.err("Tidak ada HP dengan nomor itu yang terpasang di laptop ini. Lihat daftarnya dengan: devices");
-    return 1;
+  if (relayError !== undefined) {
+    options.err(
+      localOk
+        ? `${relayError} HP sudah tidak dipercaya laptop (perintah dari HP itu ditolak), tetapi relay mungkin masih meneruskan event ke HP itu sampai kuncinya diputar.`
+        : `${relayError} HP BELUM dicabut. Periksa AGENTMON_RELAY_URL dan koneksi internet, lalu coba lagi.`,
+    );
   }
-  if (!response.ok) {
-    options.err(`Relay gagal mencabut (kode ${response.status}). HP mungkin BELUM dicabut; coba lagi.`);
-    return 1;
-  }
-  if (options.e2eHome) {
-    try {
-      await markDeviceRevoked(options.e2eHome, options.deviceId);
-    } catch (error) {
-      options.err(`HP dicabut di relay, tetapi berkas kunci E2E tidak bisa diperbarui: ${error instanceof Error ? error.message : String(error)}`);
-      return 1;
-    }
-  }
+
+  if (localError !== undefined || relayError !== undefined) return 1;
   options.out("HP dicabut. Koneksinya diputus dan tidak bisa tersambung lagi.");
   return 0;
 }
