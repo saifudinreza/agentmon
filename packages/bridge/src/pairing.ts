@@ -345,7 +345,7 @@ export async function runRevokeDevice(options: DevicesCommandOptions & { deviceI
     } else if (!response.ok) relayError = `Relay gagal mencabut (kode ${response.status}).`;
   }
   if (keysError !== undefined) {
-    options.err(`${keysError} HP yang tersisa BELUM bisa membaca event baru; pasangkan ulang HP itu dari laptop supaya menerima kunci baru.`);
+    options.err(`${keysError} HP yang tersisa BELUM bisa membaca event baru sampai aplikasi dibuka atau jaringan pulih (kunci baru diambil otomatis).`);
   }
   if (relayError !== undefined) {
     options.err(
@@ -356,6 +356,6 @@ export async function runRevokeDevice(options: DevicesCommandOptions & { deviceI
   }
 
   if (localError !== undefined || relayError !== undefined || keysError !== undefined) return 1;
-  options.out("HP dicabut dan kunci data diputar. Koneksinya diputus dan tidak bisa tersambung lagi.");
+  options.out(localRevoked ? "HP dicabut dan kunci data diputar. Koneksinya diputus dan tidak bisa tersambung lagi." : "HP dicabut dari relay. Koneksinya diputus dan tidak bisa tersambung lagi.");
   return 0;
 }
