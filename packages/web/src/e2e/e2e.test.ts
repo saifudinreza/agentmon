@@ -14,6 +14,7 @@ import {
   pairingFingerprint,
   sealEvent,
   sealSigned,
+  signKeysRotation,
   signPairChallenge,
   signPairResponse,
   toB64,
@@ -29,6 +30,7 @@ import { RelayApiError, type RelayApi } from "../relay/api";
 import { e2eMachineIds, loadPairings, savePairing } from "../pairing/storage";
 import { createGate, gatedApi } from "./gate";
 import { KeyringError, memoryBackend, openKeyring, type Keyring } from "./keyring";
+import { syncRotationKeys } from "./keys-sync";
 import { pairE2e, type E2ePairPhase } from "./pair";
 
 let s: Sodium;
@@ -652,5 +654,45 @@ describe("pairing E2E di HP", () => {
     const keyring = await fresh();
     expect((await t.run(keyring)).status).toBe("invalid-code");
     expect(keyring.secured("m1")).toBe(false);
+  });
+});
+
+describe("rotasi kunci di HP", () => {
+  async function setup() {
+    const laptop = makeLaptop();
+    const keyring = await pairedKeyring(laptop);
+    const storage = memoryStorage();
+    savePairing(storage, { relayUrl: "https://relay.contoh.com", deviceId: "hp-1", deviceToken: "t".repeat(64), machine: { id: laptop.machineId, name: "Laptop", pairedAt: NOW, e2e: true } });
+    const pairing = loadPairings(storage)[0]!;
+    const phone = keyring.phone()!;
+    const keys = laptopSessionKeys(s, laptop.kx, phone.kx.publicKey);
+    const newKey = generateDataKey(s);
+    const wrapped = wrapDataKey(s, keys.tx, newKey, { machineId: laptop.machineId, deviceId: "hp-1", kid: 2 });
+    const sig = toB64(s, signKeysRotation(s, { machineId: laptop.machineId, deviceId: "hp-1", kid: 2, wrapped }, laptop.sign.privateKey));
+    return { laptop, keyring, pairing, newKey, wrapped, sig };
+  }
+
+  const factory = (messages: Array<{ id: number; kind: "keys"; body: Record<string, unknown> }>) => () => ({ e2eMessages: async () => messages });
+
+  test("pesan `keys` yang sah menambahkan kid baru dan kuncinya tersimpan", async () => {
+    const t = await setup();
+    expect(await syncRotationKeys(s, t.keyring, t.pairing, factory([{ id: 1, kind: "keys", body: { kid: 2, wrapped: t.wrapped, sig: t.sig } }]))).toBe(1);
+    const machine = t.keyring.machine("m1")!;
+    expect(machine.kid).toBe(2);
+    expect(machine.dataKeys.get(2)).toEqual(t.newKey);
+  });
+
+  test("tanda tangan salah, ditujukan ke HP lain, atau bungkusan diubah: kunci lama dipertahankan", async () => {
+    const t = await setup();
+    const otherSign = generateSignKeyPair(s);
+    const bad = [
+      { kid: 2, wrapped: t.wrapped, sig: toB64(s, signKeysRotation(s, { machineId: "m1", deviceId: "hp-1", kid: 2, wrapped: t.wrapped }, otherSign.privateKey)) },
+      { kid: 2, wrapped: t.wrapped, sig: toB64(s, signKeysRotation(s, { machineId: "m1", deviceId: "hp-LAIN", kid: 2, wrapped: t.wrapped }, t.laptop.sign.privateKey)) },
+      { kid: 2, wrapped: { ...t.wrapped, c: toB64(s, new Uint8Array(48)) }, sig: t.sig },
+    ];
+    for (const body of bad) {
+      expect(await syncRotationKeys(s, t.keyring, t.pairing, factory([{ id: 1, kind: "keys", body }]))).toBe(0);
+      expect(t.keyring.machine("m1")!.kid).toBe(1);
+    }
   });
 });

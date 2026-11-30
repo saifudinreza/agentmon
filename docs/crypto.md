@@ -1,6 +1,6 @@
 # Pustaka kripto bersama (issue #033, bagian A)
 
-Implementasi primitif dari desain di [security-e2e.md](security-e2e.md), di `packages/shared/src/crypto/` (dipakai lewat `@agentmon/shared/crypto`). Ini bagian A dari lima bagian #033; belum ada yang memanggilnya (pairing, event, dan rotasi menyusul di bagian B sampai E).
+Implementasi primitif dari desain di [security-e2e.md](security-e2e.md), di `packages/shared/src/crypto/` (dipakai lewat `@agentmon/shared/crypto`). Ini bagian A dari lima bagian #033; pemakaiannya ada di bagian B sampai E di bawah.
 
 **Status peninjauan:** BELUM ditinjau peninjau kriptografi manusia (garis besar desain disetujui pemilik produk; lihat status di security-e2e.md). Jangan menganggap ini sudah diaudit.
 
@@ -29,7 +29,7 @@ Catatan: uji "nonce dipakai ulang ditolak" di issue lama keliru konsep (AEAD tid
 - `bridge/src/e2e-store.ts`: berkas `e2e.json` (0600, atomik) memuat identitas tanda tangan, pasangan kunci pertukaran, kunci data per `kid`, dan HP yang dipercaya. Berkas rusak melempar galat dan TIDAK diganti diam-diam. E2E menyala bila ada satu HP yang dipercaya dan belum dicabut.
 - `bridge/src/pairing-e2e.ts`: verifikasi bukti rahasia QR, tantangan acak bertanda tangan, konfirmasi sidik jari oleh manusia (bukan terminal berarti TIDAK), membungkus kunci data, jawaban bertanda tangan. Gagal di tengah tidak menyisakan kepercayaan.
 - Relay: tabel `device_e2e` dan `e2e_messages`, `POST /pair/e2e/messages`, `GET /api/e2e/messages` (lihat `relay.md`).
-- Belum: rotasi saat pencabutan (bagian E).
+- Rotasi saat pencabutan: lihat "Pencabutan dan rotasi (bagian E)" di bawah.
 
 ## Bagian C: PWA (HP)
 - `web/src/e2e/keyring.ts`: brankas di IndexedDB, isinya dibungkus AES-GCM dengan kunci WebCrypto yang TIDAK DAPAT DIEKSPOR (mencegah kunci disalin dari dump penyimpanan; tidak mencegah skrip di halaman yang sama, karena itu CSP ketat tetap bagian dari desain). Blob rusak melempar `KeyringError` dan tidak ditimpa; gagal menyimpan membatalkan perubahan di memori.
@@ -45,7 +45,12 @@ Catatan: uji "nonce dipakai ulang ditolak" di issue lama keliru konsep (AEAD tid
 - Perintah dari HP: begitu E2E aktif, perintah polos DITOLAK. Perintah sah harus terbuka dengan kunci pasangan HP itu, bertanda tangan kunci HP yang tercatat di berkas LAPTOP, dari HP yang belum dicabut, dengan `commandId` yang belum pernah dipakai (disimpan di `e2e-commands.json`, tahan restart). Keputusan juga harus: izinnya dikenal laptop, belum kedaluwarsa menurut JAM LAPTOP, `sessionId`, `eventId`, dan `H` (hash seluruh payload) sama dengan yang laptop kirim, dan izin terpotong hanya boleh ditolak.
 - Balasan ke HP disegel dan ditandatangani laptop; HP yang tidak dikenal atau dicabut tidak dibalas. Kegagalan autentikasi sengaja tanpa balasan; izin tak dikenal/`invalid` dijawab tersegel supaya HP tidak menunggu sia-sia.
 - Diuji dengan kripto dan HP sungguhan (`e2e-daemon.test.ts`, `relay-client-e2e.test.ts`) dan uji mutasi (8 pemeriksaan di atas masing-masing ditangkap tes).
-- Belum: rotasi kunci saat pencabutan (bagian E): HP yang dicabut tetap bisa membaca event baru yang ia lihat lewat relay sampai kunci diputar.
+## Pencabutan dan rotasi (bagian E)
+- `bridge/src/e2e-store.ts` `revokeE2eDevice`: pencabutan dan rotasi terjadi dalam SATU langkah atomik (kunci berkas). `kid + 1` dibuat, kunci data baru ditambahkan, HP itu ditandai dicabut, lalu kunci baru dibungkus (`wrapDataKey`) HANYA untuk HP yang tersisa dan tiap bungkusan ditandatangani laptop (`signKeysRotation`, mengikat mesin, nomor HP, `kid`, dan bungkusan). HP yang dicabut tidak mendapat bungkusan, sehingga event sesudah ini tidak bisa ia baca.
+- `bridge/src/pairing.ts` `runRevokeDevice`: berkas laptop otoritatif lebih dulu (cabut + putar kunci), lalu pesan `kind: "keys"` dititipkan ke relay untuk tiap HP tersisa, baru relay mencabut HP itu. Bila relay gagal menerima kunci baru, perintah melapor jujur (kode keluar 1) dan menyarankan memasangkan ulang HP yang tersisa.
+- `web/src/e2e/keys-sync.ts` `syncRotationKeys`: HP mengambil pesan `keys`, memverifikasi tanda tangan laptop DULU (dengan kunci dari pairing, bukan dari relay), membuka bungkusan dengan kunci pasangan HP itu, lalu `keyring.addDataKey`. Tanda tangan salah, bungkusan untuk HP lain, atau `kid` yang tidak lebih tinggi dilewati; kunci lama dipertahankan. Dipanggil sebelum sambungan dibuka (`RelayProvider`) dan saat HP kembali terlihat atau jaringan pulih.
+- Relay menyimpan `kind: "keys"` di `e2e_messages`; HP yang dicabut tidak bisa lagi mengambilnya karena tokennya ikut dicabut.
+- Diuji oleh `pairing-e2e.test.ts` (kid naik, bungkusan hanya untuk HP tersisa, kunci lama tidak bisa membuka event `kid` baru) dan `web/src/e2e/e2e.test.ts` (pesan sah diterapkan; tanda tangan, nomor HP, atau bungkusan yang salah ditolak).
 
 ## Perubahan dari tinjauan PR #96
 - **Sidik jari** kini memuat tantangan acak 16 byte dari laptop (`generatePairChallenge`, `signPairChallenge`/`verifyPairChallenge`), dan nama perangkat harus baku (`normalizeDeviceName`). Ini menutup penggilingan sidik jari.

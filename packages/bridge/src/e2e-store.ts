@@ -11,7 +11,7 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { fromB64, generateDataKey, generateKxKeyPair, generateSignKeyPair, toB64, type Sodium } from "@agentmon/shared/crypto";
+import { fromB64, generateDataKey, generateKxKeyPair, generateSignKeyPair, laptopSessionKeys, signKeysRotation, toB64, wrapDataKey, type Sodium, type WrappedKey } from "@agentmon/shared/crypto";
 import { z } from "zod";
 
 const b64 = z.string().regex(/^[A-Za-z0-9_-]+$/).min(1).max(256);
@@ -192,6 +192,43 @@ export async function markDeviceRevoked(home: string, deviceId: string, now: Dat
     if (!state || !device || device.revokedAt !== undefined) return false;
     saveE2e(home, { ...state, devices: { ...state.devices, [deviceId]: { ...device, revokedAt: now.toISOString() } } });
     return true;
+  });
+}
+
+/** Pesan `keys` untuk satu HP yang tersisa: kunci data baru yang dibungkus untuknya, ditandatangani laptop. */
+export type E2eRotationMessage = { deviceId: string; body: { kid: number; wrapped: WrappedKey; sig: string } };
+export type E2eRevokeResult = { revoked: boolean; rotation?: { kid: number; messages: E2eRotationMessage[] } };
+
+/**
+ * Mencabut satu HP DAN memutar kunci data dalam SATU langkah atomik (docs/security-e2e.md 4.7). HP yang dicabut tidak dibuatkan
+ * bungkusan kunci baru, sehingga event sesudah ini tidak bisa ia baca; HP yang tersisa mendapat bungkusan bertanda tangan laptop.
+ * Mengembalikan `revoked: false` bila HP tidak tercatat atau sudah dicabut sebelumnya (tidak memutar kunci dua kali).
+ */
+export async function revokeE2eDevice(s: Sodium, home: string, deviceId: string, machineId: string, now: Date = new Date()): Promise<E2eRevokeResult> {
+  if (!existsSync(fileOf(home))) return { revoked: false };
+  return withE2eLock(home, () => {
+    const state = loadE2e(home);
+    const device = state?.devices[deviceId];
+    if (!state || !device || device.revokedAt !== undefined) return { revoked: false };
+    const kid = state.kid + 1;
+    const dataKey = generateDataKey(s);
+    const next: StoredE2e = {
+      ...state,
+      kid,
+      dataKeys: { ...state.dataKeys, [String(kid)]: toB64(s, dataKey) },
+      devices: { ...state.devices, [deviceId]: { ...device, revokedAt: now.toISOString() } },
+    };
+    // Dihitung SEBELUM disimpan: bila ada kunci HP yang tidak bisa dipakai, tidak ada yang berubah setengah jalan.
+    const laptopKx = { publicKey: fromB64(s, next.kx.publicKey), privateKey: fromB64(s, next.kx.privateKey) };
+    const signPrivateKey = fromB64(s, next.sign.privateKey);
+    const messages = trustedDevices(next).map(([id, remaining]): E2eRotationMessage => {
+      const keys = laptopSessionKeys(s, laptopKx, fromB64(s, remaining.kx));
+      const wrapped = wrapDataKey(s, keys.tx, dataKey, { machineId, deviceId: id, kid });
+      const sig = toB64(s, signKeysRotation(s, { machineId, deviceId: id, kid, wrapped }, signPrivateKey));
+      return { deviceId: id, body: { kid, wrapped, sig } };
+    });
+    saveE2e(home, next);
+    return { revoked: true, rotation: { kid, messages } };
   });
 }
 

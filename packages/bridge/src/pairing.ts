@@ -23,9 +23,10 @@ import {
   sanitizeForTerminal,
   type PairedDevice,
 } from "@agentmon/shared";
-import { generatePairingSecret } from "@agentmon/shared/crypto";
+import { generatePairingSecret, loadSodium } from "@agentmon/shared/crypto";
 import { createHash } from "node:crypto";
-import { loadE2e, markDeviceRevoked } from "./e2e-store";
+import { loadE2e, revokeE2eDevice } from "./e2e-store";
+import { loadOrCreateMachineId } from "./home";
 import { confirmE2eDevice, confirmLegacyDevice, prepareE2eSession, type DeviceIo, type E2ePairOptions, type E2eSession } from "./pairing-e2e";
 import { renderQrForTerminal } from "./qr";
 
@@ -267,19 +268,29 @@ export async function runListDevices(options: DevicesCommandOptions): Promise<nu
   return 0;
 }
 
-/** Mencabut satu HP dari laptop ini: koneksinya langsung diputus dan tokennya tidak berlaku lagi. */
+/** Mencabut satu HP dari laptop ini: koneksinya langsung diputus, tokennya tidak berlaku lagi, dan kunci data DIPUTAR. */
 export async function runRevokeDevice(options: DevicesCommandOptions & { deviceId: string }): Promise<number> {
-  // (1) Berkas laptop adalah jalur OTORITATIF: tandai dicabut LEBIH DULU, tanpa bergantung pada relay. Relay yang jahat atau tidak
-  // terjangkau tidak boleh bisa menyembunyikan pencabutan (docs/security-e2e.md 4.7).
+  // (1) Berkas laptop adalah jalur OTORITATIF: tandai dicabut DAN putar kunci dalam satu langkah, tanpa bergantung pada relay.
+  // Relay yang jahat atau tidak terjangkau tidak boleh bisa menyembunyikan pencabutan (docs/security-e2e.md 4.7). HP yang dicabut
+  // tidak dibuatkan bungkusan kunci baru, jadi event sesudah ini tidak bisa ia baca.
   let localError: unknown;
   let localRevoked = false;
+  let rotation: Array<{ deviceId: string; body: Record<string, unknown> }> = [];
   if (options.e2eHome) {
     try {
-      localRevoked = await markDeviceRevoked(options.e2eHome, options.deviceId);
-      if (!localRevoked) {
-        // Sudah dicabut sebelumnya: HP tetap tercatat di berkas laptop, jadi laptop sudah tidak mempercayainya.
-        const listed = loadE2e(options.e2eHome);
-        localRevoked = listed !== undefined && listed.devices[options.deviceId] !== undefined;
+      // Tanpa berkas kunci: jangan membuat folder/kunci apa pun hanya untuk mencabut.
+      if (loadE2e(options.e2eHome) !== undefined) {
+        const s = await loadSodium();
+        const machineId = loadOrCreateMachineId(options.e2eHome);
+        const result = await revokeE2eDevice(s, options.e2eHome, options.deviceId, machineId);
+        if (result.revoked) {
+          localRevoked = true;
+          rotation = result.rotation?.messages ?? [];
+        } else {
+          // Sudah dicabut sebelumnya: HP tetap tercatat di berkas laptop, jadi laptop sudah tidak mempercayainya.
+          const listed = loadE2e(options.e2eHome);
+          localRevoked = listed !== undefined && listed.devices[options.deviceId] !== undefined;
+        }
       }
     } catch (error) {
       localError = error;
@@ -289,10 +300,31 @@ export async function runRevokeDevice(options: DevicesCommandOptions & { deviceI
     options.err(`Berkas kunci E2E tidak bisa diperbarui, jadi HP BELUM dicabut: ${localError instanceof Error ? localError.message : String(localError)}`);
   }
 
-  // (2) Relay: pelengkap, supaya event baru berhenti dikirim ke HP itu. Kegagalan di sini tidak membatalkan pencabutan di laptop.
   const http = options.fetch ?? fetch;
   const base = options.relayUrl.replace(/\/+$/, "");
   const localOk = localRevoked && localError === undefined;
+
+  // (2) Kunci data baru ke HP yang TERSISA lebih dulu (kotak surat relay, bertanda tangan laptop). HP yang dicabut tidak termasuk.
+  let keysError: string | undefined;
+  if (rotation.length > 0) {
+    let failed = 0;
+    for (const message of rotation) {
+      try {
+        const posted = await http(`${base}/pair/e2e/messages`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${options.machineToken}`, "content-type": "application/json" },
+          body: JSON.stringify({ deviceId: message.deviceId, kind: "keys", body: message.body }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (posted.status !== 201) failed++;
+      } catch {
+        failed++;
+      }
+    }
+    if (failed > 0) keysError = `Kunci baru gagal dikirim ke ${failed} HP yang tersisa (relay menolak atau tidak terjangkau).`;
+  }
+
+  // (3) Relay: pelengkap, supaya HP yang dicabut berhenti bisa tersambung. Kegagalan di sini tidak membatalkan pencabutan di laptop.
   let relayError: string | undefined;
   let response: Response | undefined;
   try {
@@ -312,6 +344,9 @@ export async function runRevokeDevice(options: DevicesCommandOptions & { deviceI
         : "Tidak ada HP dengan nomor itu yang terpasang di laptop ini. Lihat daftarnya dengan: devices";
     } else if (!response.ok) relayError = `Relay gagal mencabut (kode ${response.status}).`;
   }
+  if (keysError !== undefined) {
+    options.err(`${keysError} HP yang tersisa BELUM bisa membaca event baru; pasangkan ulang HP itu dari laptop supaya menerima kunci baru.`);
+  }
   if (relayError !== undefined) {
     options.err(
       localOk
@@ -320,7 +355,7 @@ export async function runRevokeDevice(options: DevicesCommandOptions & { deviceI
     );
   }
 
-  if (localError !== undefined || relayError !== undefined) return 1;
-  options.out("HP dicabut. Koneksinya diputus dan tidak bisa tersambung lagi.");
+  if (localError !== undefined || relayError !== undefined || keysError !== undefined) return 1;
+  options.out("HP dicabut dan kunci data diputar. Koneksinya diputus dan tidak bisa tersambung lagi.");
   return 0;
 }

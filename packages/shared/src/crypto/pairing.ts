@@ -167,3 +167,32 @@ export function verifyPairResponse(s: Sodium, signature: Uint8Array, response: P
     return false;
   }
 }
+
+// ---- Rotasi kunci data saat pencabutan (docs/security-e2e.md 4.7) ----
+export type KeysRotation = {
+  machineId: string;
+  deviceId: string;
+  kid: number;
+  wrapped: WrappedKey;
+};
+
+function keysInput(r: KeysRotation): Uint8Array {
+  return canon("agentmon/e2e/keys/v1", [r.machineId, r.deviceId, r.kid, r.wrapped.n, r.wrapped.c]);
+}
+
+/**
+ * Laptop menandatangani kunci data baru yang dibungkus untuk SATU HP yang tersisa. Mengikat mesin, nomor HP, `kid`, dan bungkusan,
+ * supaya relay tidak bisa menukar kunci atau mengirim bungkusan milik HP lain. HP yang dicabut tidak termasuk (tidak dibuatkan bungkusan).
+ */
+export function signKeysRotation(s: Sodium, rotation: KeysRotation, laptopSignPrivateKey: Uint8Array): Uint8Array {
+  return s.crypto_sign_detached(keysInput(rotation), laptopSignPrivateKey);
+}
+
+/** HP memverifikasi dengan kunci tanda tangan laptop yang ia kenal dari pairing. Tidak pernah melempar. */
+export function verifyKeysRotation(s: Sodium, signature: Uint8Array, rotation: KeysRotation, laptopSignPublicKey: Uint8Array): boolean {
+  try {
+    return s.crypto_sign_verify_detached(signature, keysInput(rotation), laptopSignPublicKey);
+  } catch {
+    return false;
+  }
+}
