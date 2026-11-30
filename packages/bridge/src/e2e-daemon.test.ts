@@ -106,11 +106,13 @@ describe("seal (event keluar)", () => {
     expect(() => ctx.daemon.seal(approvalEvent({}, { type: "tool.requested" }))).toThrow();
   });
 
-  test("HP dicabut: E2E tidak aktif lagi (tanpa memulai ulang daemon)", async () => {
+  test("HP terakhir dicabut: E2E TIDAK kembali ke mode polos (gagal tertutup)", async () => {
     const ctx = setup();
     expect(ctx.daemon.active()).toBe(true);
     await markDeviceRevoked(ctx.home, DEVICE);
-    expect(ctx.daemon.active()).toBe(false);
+    expect(ctx.daemon.active()).toBe(true); // pernah dipasangkan: tetap "aktif"
+    expect(() => ctx.daemon.seal(approvalEvent({}, { type: "tool.requested" }))).toThrow(); // tidak ada HP terpercaya: event dibuang, bukan polos
+    expect(ctx.daemon.openCommand(DEVICE, { type: "approval.decision" })).toEqual({ ok: false });
   });
 
   test("berkas kunci rusak pada laptop yang sudah aktif: tetap dianggap aktif (gagal tertutup), seal melempar, perintah ditolak", () => {
@@ -120,6 +122,16 @@ describe("seal (event keluar)", () => {
     expect(ctx.daemon.active()).toBe(true);
     expect(() => ctx.daemon.seal(approvalEvent({}, { type: "tool.requested" }))).toThrow();
     expect(ctx.daemon.openCommand(DEVICE, { type: "approval.decision" })).toEqual({ ok: false });
+  });
+
+  test("berkas kunci rusak saat daemon BARU dimulai (sesudah restart): tetap gagal tertutup", () => {
+    const ctx = setup();
+    expect(ctx.daemon.active()).toBe(true);
+    writeFileSync(join(ctx.home, E2E_FILE), "{rusak");
+    const restarted = createDaemonE2e({ s, home: ctx.home, machineId: MACHINE, logger: silent });
+    expect(restarted.active()).toBe(true);
+    expect(() => restarted.seal(approvalEvent({}, { type: "tool.requested" }))).toThrow();
+    expect(restarted.openCommand(DEVICE, { type: "approval.decision" })).toEqual({ ok: false });
   });
 });
 
@@ -180,11 +192,11 @@ describe("openCommand (perintah masuk)", () => {
     expect(ctx.daemon.openCommand("hp-lain", phoneSeals(ctx, decision())).ok).toBe(false);
   });
 
-  test("HP yang dicabut tidak bisa memberi perintah", async () => {
+  test("HP yang dicabut tidak bisa memberi perintah, walau itu satu-satunya HP", async () => {
     const { ctx, decision } = withApproval();
     const sealed = phoneSeals(ctx, decision());
     await markDeviceRevoked(ctx.home, DEVICE);
-    expect(ctx.daemon.openCommand(DEVICE, sealed)).toEqual({ ok: true, command: sealed }); // tidak ada HP terpercaya: E2E mati, jalur polos lagi
+    expect(ctx.daemon.openCommand(DEVICE, sealed)).toEqual({ ok: false }); // bukan lagi jalur polos
   });
 
   test("HP dicabut tetapi HP lain masih terpercaya: perintah HP yang dicabut ditolak", async () => {

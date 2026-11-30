@@ -466,7 +466,7 @@ describe("penyimpanan kunci", () => {
     expect(order).toEqual(["setelah-basi"]);
   });
 
-  test("`devices revoke` juga menandai HP dicabut di berkas kunci E2E (tidak lagi dipercaya), dan hanya bila relay mengonfirmasi", async () => {
+  test("`devices revoke` menandai HP dicabut di berkas kunci LEBIH DULU (otoritatif), lalu memberi tahu relay", async () => {
     const home = fresh();
     const state = loadOrCreateE2e(s, home);
     saveE2e(home, { ...state, devices: { a: { name: "A", kx: "K".repeat(43), sign: "S".repeat(43), confirmedAt: "2026-11-22T00:00:00.000Z" } } });
@@ -476,7 +476,8 @@ describe("penyimpanan kunci", () => {
     const err: string[] = [];
     const opts = { relayUrl: "https://relay.contoh.com", machineToken: "t".repeat(40), out: (t: string) => out.push(t), err: (t: string) => err.push(t), e2eHome: home, deviceId: "a" };
     expect(await runRevokeDevice({ ...opts, fetch: bad })).toBe(1);
-    expect(e2eActive(home)).toBe(true); // relay gagal: masih dipercaya (HP belum dicabut)
+    expect(e2eActive(home)).toBe(false); // relay gagal, tetapi laptop sudah mencabutnya (jalur otoritatif)
+    expect(err.some((line) => line.includes("Relay gagal mencabut"))).toBe(true);
     expect(await runRevokeDevice({ ...opts, fetch: ok })).toBe(0);
     expect(e2eActive(home)).toBe(false);
   });

@@ -3,9 +3,10 @@
 // =====================================================================================
 //
 // Dipakai relay-client di dua arah:
-//   KELUAR  `seal(event)`: begitu ada SATU HP terpercaya (e2e.json), event dienkripsi dan ditandatangani laptop sebelum meninggalkan daemon.
-//           Gagal menyegel berarti event DIBUANG, tidak pernah dikirim polos (gagal tertutup). Event izin membawa `approvalId` dan `expiresAt` di
-//           amplop (bukan rahasia, diautentikasi) supaya relay bisa menghitung dan memberi notifikasi tanpa membuka isi.
+//   KELUAR  `seal(event)`: begitu laptop PERNAH punya SATU HP terpercaya (e2e.json), event dienkripsi dan ditandatangani laptop sebelum
+//           meninggalkan daemon. Mencabut HP terakhir TIDAK mengembalikan ke mode polos. Gagal menyegel berarti event DIBUANG, tidak pernah
+//           dikirim polos (gagal tertutup). Event izin membawa `approvalId` dan `expiresAt` di amplop (bukan rahasia, diautentikasi) supaya
+//           relay bisa menghitung dan memberi notifikasi tanpa membuka isi.
 //   MASUK   `openCommand(deviceId, body)`: begitu E2E aktif, perintah polos DITOLAK. Perintah yang sah harus: terbuka dengan kunci pasangan HP itu,
 //           bertanda tangan kunci HP yang tercatat di BERKAS LAPTOP (bukan dari relay), bukan HP yang dicabut, `commandId` belum pernah dipakai
 //           (disimpan di disk, tahan restart), dan untuk keputusan: izinnya dikenal laptop, belum kedaluwarsa menurut JAM LAPTOP, nomor event, sesi,
@@ -37,7 +38,7 @@ export type CommandVerdict =
   | { ok: false; reply?: Record<string, unknown> };
 
 export type DaemonE2e = {
-  /** E2E aktif: ada satu HP terpercaya yang belum dicabut. */
+  /** E2E "pernah aktif": laptop pernah memasangkan HP berkunci. Selama ini benar, event tidak pernah dikirim polos dan perintah polos ditolak. */
   active(): boolean;
   /** Menyegel event untuk dikirim ke relay. Melempar bila gagal (pemanggil membuang event; tidak pernah mengirim polos). */
   seal(event: Envelope): Envelope;
@@ -70,39 +71,61 @@ export function createDaemonE2e(options: DaemonE2eOptions): DaemonE2e {
   const maxRemembered = options.maxRemembered ?? 2000;
 
   // ---- Keadaan dari e2e.json (dibaca ulang bila berkas berubah) ----
-  let cached: { mtimeMs: number; state: StoredE2e | undefined } | undefined;
+  let cached: { mtimeMs: number; size: number; state: StoredE2e } | undefined;
+  let broken = false;
   const state = (): StoredE2e | undefined => {
     const file = join(home, E2E_FILE);
-    let mtimeMs = -1;
+    let mtimeMs: number;
+    let size: number;
     try {
-      mtimeMs = statSync(file).mtimeMs;
+      const info = statSync(file);
+      mtimeMs = info.mtimeMs;
+      size = info.size;
     } catch {
-      /* belum ada */
+      // Berkas tidak ada: bukan "rusak", dan cache lama tidak boleh dipakai.
+      cached = undefined;
+      broken = false;
+      return undefined;
     }
-    if (cached && cached.mtimeMs === mtimeMs) return cached.state;
-    let loaded: StoredE2e | undefined;
+    // `mtime` saja bisa sama pada dua penulisan berurutan (resolusi sistem berkas kasar), jadi ukuran ikut dibandingkan.
+    if (cached && cached.mtimeMs === mtimeMs && cached.size === size) return cached.state;
     try {
-      loaded = loadE2e(home);
+      const loaded = loadE2e(home);
+      if (loaded === undefined) {
+        // Hilang di antara pemeriksaan dan pembacaan.
+        cached = undefined;
+        broken = false;
+        return undefined;
+      }
+      cached = { mtimeMs, size, state: loaded };
+      if (broken) {
+        broken = false;
+        logger?.info("e2e: berkas kunci bisa dibaca lagi");
+      }
+      return loaded;
     } catch (error) {
-      // Berkas rusak: E2E dianggap tidak bisa dipakai, dan itu TIDAK diam-diam berarti polos untuk laptop yang sudah punya HP terpercaya: lihat `active`.
-      logger?.error(`e2e: berkas kunci tidak bisa dibaca: ${error instanceof Error ? error.message.slice(0, 120) : "galat"}`);
-      loaded = undefined;
-      broken = true;
+      // Kegagalan TIDAK disimpan di cache: panggilan berikutnya mencoba lagi (mis. antivirus memegang berkas sesaat).
+      cached = undefined;
+      if (!broken) {
+        broken = true;
+        logger?.error(`e2e: berkas kunci tidak bisa dibaca: ${error instanceof Error ? error.message.slice(0, 120) : "galat"}`);
+      }
+      return undefined;
     }
-    if (loaded) broken = false;
-    cached = { mtimeMs, state: loaded };
-    return loaded;
   };
-  // Berkas kunci yang RUSAK pada laptop yang sebelumnya aktif: event dan perintah ditolak (gagal tertutup), bukan dikirim polos.
-  let broken = false;
-  let wasActive = false;
 
-  const active = (): boolean => {
+  // "Pernah dipasangkan": berkas kunci memuat SETIDAKNYA satu HP, termasuk yang sudah dicabut. Setelah ini benar, daemon TIDAK kembali
+  // mengirim polos walau semua HP dicabut (mencabut HP terakhir tidak boleh diam-diam menurunkan versi). Berkas yang tidak terbaca juga
+  // gagal tertutup, termasuk saat daemon BARU dimulai: status "pernah aktif" dibaca dari disk, bukan dari ingatan proses. Berkas hilang
+  // tetapi catatan nomor perintah masih ada juga dianggap pernah aktif, supaya penghapusan tak sengaja tidak membuka mode polos.
+  const everPaired = (): boolean => {
     const current = state();
-    const result = current !== undefined && trustedDevices(current).length > 0;
-    if (result) wasActive = true;
-    return result || (broken && wasActive);
+    if (current !== undefined) return Object.keys(current.devices).length > 0;
+    if (broken) return true;
+    return existsSync(join(home, SEEN_FILE));
   };
+
+  const active = (): boolean => everPaired();
 
   // ---- Ingatan izin dan nomor perintah ----
   const remembered = new Map<string, Remembered>();
@@ -164,7 +187,7 @@ export function createDaemonE2e(options: DaemonE2eOptions): DaemonE2e {
       const plaintext = utf8(JSON.stringify(payload ?? null));
       const approvalId = APPROVAL_EVENTS.has(event.type) && isObject(payload) && typeof payload.approvalId === "string" ? payload.approvalId : undefined;
       const expiresAt = event.type === "approval.requested" && isObject(payload) && typeof payload.expiresAt === "string" ? payload.expiresAt : undefined;
-      if (event.type === "approval.requested" && (approvalId === undefined || expiresAt === undefined)) throw new Error("e2e: event izin tanpa approvalId atau expiresAt");
+      if (event.type === "approval.requested" && (approvalId === undefined || expiresAt === undefined || Number.isNaN(Date.parse(expiresAt)))) throw new Error("e2e: event izin tanpa approvalId atau expiresAt yang sah");
       const envelope = {
         v: event.v,
         id: event.id,
