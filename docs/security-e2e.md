@@ -191,3 +191,4 @@ Sekarang: semua event adalah JSON polos. Rencana:
 ## Riwayat revisi
 - **Draf 1:** rancangan awal.
 - **Draf 2 (peninjauan otomatis Opus):** tiga Kritis diperbaiki (penurunan versi di jalur perintah, pencabutan lewat relay, event tanpa tanda tangan laptop) dan tujuh Penting (isi minimum #034, QR bocor dan sidik jari, transkrip pairing, pembungkusan kunci dan `kid`, penurunan versi di HP, AAD biner, XSS dan penyimpanan kunci). Peninjau manusia belum.
+- **Draf 3:** 4.7 diimplementasikan (bagian E #033). Pencabutan dan rotasi kunci terjadi atomik di berkas laptop; kunci baru hanya dibungkus untuk HP tersisa, bertanda tangan laptop, dan dititipkan lewat `e2e_messages` (`kind: "keys"`). HP menerapkannya sebelum sambungan dibuka; HP yang dicabut tidak menerima bungkusan sehingga tidak bisa membaca event `kid` baru.

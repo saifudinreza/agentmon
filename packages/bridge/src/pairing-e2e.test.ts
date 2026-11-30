@@ -13,17 +13,22 @@ import {
   generateSignKeyPair,
   loadSodium,
   makePairProof,
+  openEvent,
   pairingFingerprint,
   phoneSessionKeys,
+  sealEvent,
   toB64,
   unwrapDataKey,
+  utf8,
+  verifyKeysRotation,
   verifyPairChallenge,
   verifyPairResponse,
   type PairRequest,
   type Sodium,
 } from "@agentmon/shared/crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { E2E_FILE, E2eStoreError, currentDataKey, e2eActive, loadE2e, loadOrCreateE2e, markDeviceRevoked, saveE2e, trustedDevices, updateE2e, withE2eLock } from "./e2e-store";
+import { E2E_FILE, E2eStoreError, currentDataKey, e2eActive, loadE2e, loadOrCreateE2e, markDeviceRevoked, revokeE2eDevice, saveE2e, trustedDevices, updateE2e, withE2eLock } from "./e2e-store";
+import { loadOrCreateMachineId } from "./home";
 import { runPair, runRevokeDevice } from "./pairing";
 
 let s: Sodium;
@@ -480,6 +485,70 @@ describe("penyimpanan kunci", () => {
     expect(err.some((line) => line.includes("Relay gagal mencabut"))).toBe(true);
     expect(await runRevokeDevice({ ...opts, fetch: ok })).toBe(0);
     expect(e2eActive(home)).toBe(false);
+  });
+
+  test("pencabutan memutar kunci: HP tersisa menerima bungkusan kid baru (bertanda tangan), HP dicabut tidak, dan kunci lama tidak bisa membuka event baru", async () => {
+    const home = fresh();
+    const base = loadOrCreateE2e(s, home);
+    const revokedKx = generateKxKeyPair(s);
+    const remainingKx = generateKxKeyPair(s);
+    saveE2e(home, {
+      ...base,
+      devices: {
+        a: { name: "A", kx: toB64(s, revokedKx.publicKey), sign: toB64(s, generateSignKeyPair(s).publicKey), confirmedAt: "2026-11-22T00:00:00.000Z" },
+        b: { name: "B", kx: toB64(s, remainingKx.publicKey), sign: toB64(s, generateSignKeyPair(s).publicKey), confirmedAt: "2026-11-22T00:00:00.000Z" },
+      },
+    });
+    const machineId = loadOrCreateMachineId(home);
+    const oldKey = currentDataKey(s, loadE2e(home)!);
+
+    const result = await revokeE2eDevice(s, home, "a", machineId);
+    expect(result.revoked).toBe(true);
+    expect(result.rotation?.kid).toBe(2);
+    expect(result.rotation?.messages.map((message) => message.deviceId)).toEqual(["b"]);
+
+    const after = loadE2e(home)!;
+    expect(after.kid).toBe(2);
+    expect(after.devices.a?.revokedAt).toBeDefined();
+    const newKey = currentDataKey(s, after);
+    expect(newKey).not.toEqual(oldKey);
+
+    const message = result.rotation!.messages[0]!;
+    expect(verifyKeysRotation(s, fromB64(s, message.body.sig), { machineId, deviceId: "b", kid: 2, wrapped: message.body.wrapped }, fromB64(s, after.sign.publicKey))).toBe(true);
+    const phoneB = phoneSessionKeys(s, remainingKx, fromB64(s, after.kx.publicKey));
+    expect(unwrapDataKey(s, phoneB.rx, message.body.wrapped, { machineId, deviceId: "b", kid: 2 })).toEqual(newKey);
+
+    // HP yang dicabut hanya memegang kunci lama (kid 1): event kid 2 tidak bisa dibuka.
+    const envelope = { v: 1, id: "ev-putar", machineId, sessionId: "s1", seq: 0, ts: "2026-11-22T10:00:00.000Z", agent: "claude-code", type: "checkpoint.created" };
+    const payload = sealEvent(s, { dataKey: newKey, kid: 2, envelope, plaintext: utf8("rahasia baru"), signPrivateKey: fromB64(s, after.sign.privateKey) });
+    expect(() => openEvent(s, { expectedMachineId: machineId, payload, envelope, dataKeys: (kid) => (kid === 1 ? oldKey : undefined), signPublicKey: fromB64(s, after.sign.publicKey) })).toThrow();
+  });
+
+  test("`devices revoke` menitipkan `keys` ke relay hanya untuk HP yang tersisa, lalu mencabut HP itu", async () => {
+    const home = fresh();
+    const base = loadOrCreateE2e(s, home);
+    saveE2e(home, {
+      ...base,
+      devices: {
+        a: { name: "A", kx: toB64(s, generateKxKeyPair(s).publicKey), sign: toB64(s, generateSignKeyPair(s).publicKey), confirmedAt: "2026-11-22T00:00:00.000Z" },
+        b: { name: "B", kx: toB64(s, generateKxKeyPair(s).publicKey), sign: toB64(s, generateSignKeyPair(s).publicKey), confirmedAt: "2026-11-22T00:00:00.000Z" },
+      },
+    });
+    const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
+    const fake = (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), method: init?.method ?? "GET", body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined });
+      return new Response("{}", { status: String(url).includes("/pair/e2e/messages") ? 201 : 200 });
+    }) as unknown as typeof fetch;
+
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runRevokeDevice({ relayUrl: "https://relay.contoh.com", machineToken: "t".repeat(40), out: (line) => out.push(line), err: (line) => err.push(line), e2eHome: home, deviceId: "a", fetch: fake });
+    expect(code).toBe(0);
+    expect(err).toEqual([]);
+    const keyPosts = calls.filter((call) => call.url.endsWith("/pair/e2e/messages"));
+    expect(keyPosts).toHaveLength(1);
+    expect(keyPosts[0]).toMatchObject({ method: "POST", body: { deviceId: "b", kind: "keys" } });
+    expect(calls.some((call) => call.method === "DELETE")).toBe(true);
   });
 
   test("markDeviceRevoked: menandai HP dicabut (tidak lagi dipercaya); tanpa berkas kunci tidak membuat folder atau berkas", async () => {

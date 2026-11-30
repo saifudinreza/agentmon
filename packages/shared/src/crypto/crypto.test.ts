@@ -25,10 +25,12 @@ import {
   PAD_BLOCK,
   phoneSessionKeys,
   sealEvent,
+  signKeysRotation,
   signPairResponse,
   toB64,
   unwrapDataKey,
   utf8,
+  verifyKeysRotation,
   verifyPairProof,
   verifyPairResponse,
   wrapDataKey,
@@ -423,6 +425,26 @@ describe("pairing", () => {
       { wrapped: { ...wrapped, c: toB64(s, new Uint8Array(48)) } },
     ];
     for (const change of changes) expect(verifyPairResponse(s, signature, { ...response, ...change }, laptopSign.publicKey), JSON.stringify(Object.keys(change))).toBe(false);
+  });
+
+  test("rotasi kunci bertanda tangan: HP yang tersisa menerima kid baru; HP, mesin, kid, atau bungkusan lain ditolak", () => {
+    const laptopSign = generateSignKeyPair(s);
+    const laptopKx = generateKxKeyPair(s);
+    const phoneKx = generateKxKeyPair(s);
+    const keys = laptopSessionKeys(s, laptopKx, phoneKx.publicKey);
+    const wrapped = wrapDataKey(s, keys.tx, generateDataKey(s), { machineId: "m1", deviceId: "d1", kid: 2 });
+    const rotation = { machineId: "m1", deviceId: "d1", kid: 2, wrapped };
+    const signature = signKeysRotation(s, rotation, laptopSign.privateKey);
+    expect(verifyKeysRotation(s, signature, rotation, laptopSign.publicKey)).toBe(true);
+    expect(verifyKeysRotation(s, signature, rotation, generateSignKeyPair(s).publicKey)).toBe(false);
+    for (const change of [{ machineId: "m2" }, { deviceId: "d2" }, { kid: 3 }, { wrapped: { ...wrapped, c: toB64(s, new Uint8Array(48)) } }]) {
+      expect(verifyKeysRotation(s, signature, { ...rotation, ...change }, laptopSign.publicKey), JSON.stringify(Object.keys(change))).toBe(false);
+    }
+    // HP yang dicabut tidak bisa membuka bungkusan ini bila bungkusannya dibuat untuk HP lain, dan kunci baru tidak bisa dibuka dengan kid lain.
+    const phone = phoneSessionKeys(s, phoneKx, laptopKx.publicKey);
+    expect(unwrapDataKey(s, phone.rx, wrapped, { machineId: "m1", deviceId: "d1", kid: 2 })).toHaveLength(32);
+    expect(() => unwrapDataKey(s, phone.rx, wrapped, { machineId: "m1", deviceId: "d1", kid: 3 })).toThrow(CryptoError);
+    expect(() => unwrapDataKey(s, phone.rx, wrapped, { machineId: "m1", deviceId: "d2", kid: 2 })).toThrow(CryptoError);
   });
 });
 
