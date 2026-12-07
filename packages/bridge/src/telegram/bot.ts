@@ -18,6 +18,8 @@ import { loadTelegramConfig, type TelegramConfig } from "./config";
 const POLL_SECONDS = 25;
 const HEALTHY_MS = 60_000;
 const MAX_CARDS = 200;
+// Setelah pesan gagal terkirim, Telegram tidak dipakai sebagai alasan menahan aksi selama ini.
+const SEND_FAILED_MS = 5 * 60_000;
 
 const RISK_LABEL = { low: "rendah", medium: "sedang", high: "tinggi" } as const;
 const RESULT_LABEL: Record<string, string> = {
@@ -53,7 +55,9 @@ export function approvalText(payload: Record<string, unknown>): { text: string; 
   const level = (payload.risk as { level?: unknown } | undefined)?.level;
   // Tanpa penilaian = dianggap tinggi.
   const risk = level === "low" || level === "medium" ? level : "high";
-  const approvable = risk !== "high" && payload.truncated !== true;
+  // Keluar dari sandbox dinilai dari isi perintahnya saja, jadi diperiksa terpisah: selalu perlu dilihat di aplikasi.
+  const unsandboxed = (payload.toolInput as { dangerouslyDisableSandbox?: unknown } | undefined)?.dangerouslyDisableSandbox === true;
+  const approvable = risk !== "high" && payload.truncated !== true && !unsandboxed;
   const change = (payload.diff as { change?: { type?: string; added?: number; removed?: number } } | undefined)?.change;
   const expires = new Date(String(payload.expiresAt ?? ""));
   const lines = [
@@ -75,6 +79,7 @@ export function createTelegramBot(options: TelegramBotOptions) {
   const cards = new Map<string, Card>(); // kunci: approvalId
   let lastOk: number | undefined;
   let offset = 0;
+  let sendFailedAt: number | undefined;
   let offsetToken: string | undefined;
   let sending: Promise<unknown> = Promise.resolve(); // satu antrean: "selesai" tidak boleh mendahului "diminta"
 
@@ -83,6 +88,7 @@ export function createTelegramBot(options: TelegramBotOptions) {
   const queue = (job: () => Promise<unknown>) => (sending = sending.then(job).catch(report));
 
   async function send(card: Card) {
+    sendFailedAt = now(); // dihapus lagi bila berhasil
     const message = await api<{ message_id: number }>(card.config, "sendMessage", {
       chat_id: card.config.chatId,
       text: card.text,
@@ -91,6 +97,7 @@ export function createTelegramBot(options: TelegramBotOptions) {
         : {}),
     });
     card.messageId = message.message_id;
+    sendFailedAt = undefined;
   }
 
   // Mengganti pesan dengan hasilnya; tanpa reply_markup, tombolnya ikut hilang.
@@ -163,7 +170,8 @@ export function createTelegramBot(options: TelegramBotOptions) {
       await polling;
     },
     /** Bisa dihubungi sekarang? Dipakai untuk memutuskan apakah aksi layak ditahan. */
-    reachable: (): boolean => lastOk !== undefined && now() - lastOk < HEALTHY_MS && loadTelegramConfig(options.home) !== undefined,
+    reachable: (): boolean =>
+      lastOk !== undefined && now() - lastOk < HEALTHY_MS && (sendFailedAt === undefined || now() - sendFailedAt >= SEND_FAILED_MS) && loadTelegramConfig(options.home) !== undefined,
     /** Dipanggil untuk setiap event daemon. Seketika kembali; pengiriman berjalan di belakang. */
     onEvent(event: AgentMonEvent): void {
       const payload = event.payload as Record<string, unknown>;

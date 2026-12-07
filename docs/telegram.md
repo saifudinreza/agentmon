@@ -12,7 +12,7 @@ Menjawab permintaan izin langsung dari obrolan Telegram, tanpa membuka PWA. **Ba
 | --- | --- |
 | Isi pesan | Nama alat, level risiko, jumlah baris berubah, batas waktu. **Tidak pernah** kode, perintah, nama atau jalur berkas, alasan risiko, atau nama proyek. |
 | Risiko rendah dan sedang | Tombol Setujui dan Tolak. |
-| Risiko tinggi, tanpa penilaian, atau isi terpotong | Tanpa tombol; diarahkan ke PWA. |
+| Risiko tinggi, tanpa penilaian, isi terpotong, atau perintah keluar sandbox | Tanpa tombol; diarahkan ke PWA. |
 | Identitas pengirim | Nomor akun **dan** nomor obrolan pribadi harus sama dengan yang tercatat saat pemasangan. Grup ditolak. |
 | Tombol | Berisi nomor acak sekali pakai yang terikat pada satu pesan. Setelah daemon dimulai ulang, tombol lama tidak berlaku. |
 | Keputusan ganda | Masuk ke antrean izin yang sama dengan PWA dan CLI; yang pertama berlaku, yang terlambat ditolak. |
@@ -21,6 +21,7 @@ Menjawab permintaan izin langsung dari obrolan Telegram, tanpa membuka PWA. **Ba
 **Yang harus Anda terima bila menyalakannya:**
 
 - Anda menyetujui **tanpa melihat isinya**. Bila ragu, buka PWA.
+- "Sedang" mencakup apa saja yang tidak dikenali penilai, misalnya `node skrip.js`, `gh pr merge`, `vercel deploy --prod`, atau alat MCP yang mengirim email. Semuanya bisa disetujui dari Telegram tanpa terlihat isinya.
 - Level risiko adalah bantuan, bukan jaminan (lihat [risk-levels.md](risk-levels.md)).
 - Siapa pun yang menguasai akun Telegram Anda bisa menyetujui permintaan risiko rendah dan sedang. Aktifkan verifikasi dua langkah.
 - Pemegang token bot bisa mengirim pesan palsu atas nama bot dan mengganggu penerimaan tombol, tetapi tidak bisa memalsukan nomor pengirim.
@@ -42,7 +43,7 @@ Periksa dengan `cli telegram status`, matikan dengan `cli telegram off` (token i
 ## Perilaku
 
 - Selama Telegram terjangkau, aksi ditahan walau PWA sedang tidak online. Permintaan berisiko tinggi tetap menunggu PWA sampai batas waktu, lalu kembali ke terminal. `cli pause` melepasnya seketika.
-- Bila Telegram tidak terjangkau, perilakunya sama seperti tanpa fitur ini.
+- Bila Telegram tidak terjangkau, perilakunya sama seperti tanpa fitur ini. Bila sebuah pesan gagal terkirim (misalnya bot diblokir), Telegram tidak dipakai selama 5 menit; aksi yang sudah telanjur ditahan tetap menunggu sampai dijawab, `pause`, atau batas waktu.
 - Bot yang memakai webhook, atau dipakai program lain, tidak bisa dipakai.
 
 ## Discord dan WhatsApp

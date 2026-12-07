@@ -21,15 +21,17 @@ function fakeTelegram() {
   const calls: Call[] = [];
   const updates: TelegramUpdate[] = [];
   let nextId = 100;
+  const failing = new Set<string>();
   const fetcher = (async (url: string, init: RequestInit) => {
     const method = url.slice(url.lastIndexOf("/") + 1);
     const body = JSON.parse(String(init.body)) as Body;
     calls.push({ method, body });
+    if (failing.has(method)) return new Response(JSON.stringify({ ok: false }), { status: 403 });
     const result =
       method === "getUpdates" ? updates.splice(0) : method === "sendMessage" ? { message_id: nextId++ } : method === "getMe" ? { username: "uji_bot" } : true;
     return new Response(JSON.stringify({ ok: true, result }));
   }) as typeof fetch;
-  return { calls, updates, fetcher, of: (method: string) => calls.filter((c) => c.method === method) };
+  return { calls, updates, failing, fetcher, of: (method: string) => calls.filter((c) => c.method === method) };
 }
 
 const waitFor = async (check: () => boolean) => {
@@ -90,6 +92,7 @@ describe("isi pesan", () => {
     expect(approvalText({ risk: { level: "high" } }).approvable).toBe(false);
     expect(approvalText({}).approvable).toBe(false);
     expect(approvalText({ risk: { level: "low" }, truncated: true }).approvable).toBe(false);
+    expect(approvalText({ risk: { level: "low" }, toolInput: { command: "ls", dangerouslyDisableSandbox: true } }).approvable).toBe(false);
   });
 });
 
@@ -160,6 +163,16 @@ describe("keputusan dari Telegram", () => {
     t.bot.start();
     await waitFor(() => t.bot.reachable());
     await runTelegram(["off"], { env: {}, out: () => undefined, err: () => undefined }, t.home);
+    expect(t.bot.reachable()).toBe(false);
+    await t.bot.stop();
+  });
+
+  it("pesan yang gagal terkirim membuat Telegram dianggap tidak terjangkau", async () => {
+    const t = setup();
+    t.bot.start();
+    await waitFor(() => t.bot.reachable());
+    t.telegram.failing.add("sendMessage");
+    await t.request("low");
     expect(t.bot.reachable()).toBe(false);
     await t.bot.stop();
   });
