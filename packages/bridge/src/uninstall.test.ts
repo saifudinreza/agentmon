@@ -50,7 +50,7 @@ async function uninstall(sb: ReturnType<typeof sandbox>, over: Partial<Uninstall
   const err: string[] = [];
   const code = await runUninstall({
     home: sb.home,
-    env: {},
+    env: { CODEX_HOME: join(sb.root, "folder codex") },
     out: (t) => out.push(t),
     err: (t) => err.push(t),
     claudeDir: sb.claudeDir,
@@ -681,7 +681,7 @@ describe("perintah CLI uninstall", () => {
     const before = readFileSync(sb.file, "utf8");
     const { deps, out } = io();
     const code = await runCli(["uninstall", "--dry-run", "--claude-dir", sb.claudeDir, "--skip-relay"], {
-      env: { AGENTMON_HOME: sb.home },
+      env: { AGENTMON_HOME: sb.home, CODEX_HOME: join(sb.root, "folder codex") },
       ...deps,
       uninstall: { autostart: { platform: "linux", exec: okExec, homeDir: sb.root }, portOpen: async () => false },
     });

@@ -19,6 +19,7 @@ import { request } from "node:http";
 import { join, resolve } from "node:path";
 import { autostartStatus, removeAutostart, WINDOWS_VBS_NAME, type AutostartOptions } from "./autostart";
 import { CHECKPOINT_NAMESPACE } from "./checkpoint";
+import { applyCodexHooks, resolveCodexDir } from "./codex-config";
 import { DEFAULT_PORT } from "./daemon";
 import { paths } from "./home";
 import { toWebSocketUrl } from "./relay-client";
@@ -35,6 +36,8 @@ export type UninstallOptions = {
   out: (text: string) => void;
   err: (text: string) => void;
   claudeDir?: string;
+  /** Folder Codex (bawaan: CODEX_HOME atau ~/.codex). */
+  codexDir?: string;
   port?: number;
   /** Hanya melaporkan apa yang akan dilakukan; tidak mengubah, menghentikan, atau menghubungi apa pun. */
   dryRun?: boolean;
@@ -148,6 +151,14 @@ export async function runUninstall(options: UninstallOptions): Promise<number> {
         }
       }
     }
+  }
+
+  // ---- 1b. Hook di konfigurasi Codex (hanya membuang entri AgentMon; aman walau Codex tidak dipakai) ----
+  const codexDir = resolveCodexDir(env, options.codexDir);
+  if (!codexDir.ok) record("Hook Codex", "failed", codexDir.message);
+  else {
+    const result = applyCodexHooks({ dir: codexDir.dir, mode: "remove", dryRun: dry, ...(options.now ? { now: options.now } : {}) });
+    record("Hook Codex", result.status, result.note);
   }
 
   // ---- 2. Autostart dan daemon ----
