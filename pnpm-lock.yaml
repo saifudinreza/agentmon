@@ -213,6 +213,22 @@ importers:
         specifier: 8.22.2
         version: 8.22.2
 
+  packages/extension:
+    dependencies:
+      qrcode:
+        specifier: 1.5.4
+        version: 1.5.4
+    devDependencies:
+      '@types/qrcode':
+        specifier: 1.5.6
+        version: 1.5.6
+      '@types/vscode':
+        specifier: 1.90.0
+        version: 1.90.0
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   packages/server:
     dependencies:
       '@agentmon/shared':
@@ -1858,6 +1874,9 @@ packages:
 
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
+
+  '@types/vscode@1.90.0':
+    resolution: {integrity: sha512-oT+ZJL7qHS9Z8bs0+WKf/kQ27qWYR3trsXpq46YDjFqBsMLG4ygGGjPaJ2tyrH0wJzjOEmDyg9PDJBBhWg9pkQ==}
 
   '@types/web-push@3.6.4':
     resolution: {integrity: sha512-GnJmSr40H3RAnj0s34FNTcJi1hmWFV5KXugE0mYWnYhgTAHLJ/dJKAwDmvPJYMke0RplY2XE9LnM4hqSqKIjhQ==}
@@ -5061,6 +5080,8 @@ snapshots:
   '@types/resolve@1.20.2': {}
 
   '@types/trusted-types@2.0.7': {}
+
+  '@types/vscode@1.90.0': {}
 
   '@types/web-push@3.6.4':
     dependencies:
