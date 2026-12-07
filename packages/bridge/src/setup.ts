@@ -23,7 +23,8 @@ import { isValidToken, loadOrCreateHookToken, paths } from "./home";
 import { request as httpRequest } from "node:http";
 import { runPair, type PairOptions } from "./pairing";
 import { defaultE2ePairOptions } from "./pairing-e2e";
-import { resolveRelayConfig } from "./relay-config";
+import { loadRelayConfig, resolveRelayConfig } from "./relay-config";
+import { runRegister, type RegisterOptions } from "./register";
 
 // ---- Penggabungan ---------------------------------------------------------------------------------------------------------
 
@@ -326,7 +327,23 @@ export type SetupOptions = {
   probeHook?: (port: number, token: string) => Promise<number | undefined>;
   pair?: (options: PairOptions) => Promise<number>;
   pairOverrides?: Partial<PairOptions>;
+  /** Alamat relay yang dipilih (mis. relay sendiri). Laptop didaftarkan ke sana dengan AGENTMON_ADMIN_SECRET bila belum. */
+  relayUrl?: string;
+  /** Hanya untuk test. */
+  register?: (options: RegisterOptions) => Promise<number>;
 };
+
+const trimSlash = (url: string) => url.replace(/\/+$/, "");
+
+// Pengaturan tersimpan sudah menunjuk relay ini? Berkas rusak dianggap belum.
+function registeredAt(home: string, relayUrl: string) {
+  try {
+    const saved = loadRelayConfig(home);
+    return saved && trimSlash(saved.relayUrl).toLowerCase() === trimSlash(relayUrl).toLowerCase() ? saved : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const stampOf = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
@@ -386,6 +403,14 @@ export async function runSetup(options: SetupOptions): Promise<number> {
   const claudeDir = resolved.dir;
   const settingsFile = join(claudeDir, "settings.json");
   const port = options.port ?? DEFAULT_PORT;
+
+  // Diperiksa sebelum mengubah apa pun, supaya setup tidak berhenti setengah jalan.
+  const wanted = options.relayUrl;
+  const adminSecret = env.AGENTMON_ADMIN_SECRET;
+  if (wanted && !options.dryRun && !registeredAt(options.home, wanted) && !adminSecret) {
+    err("--relay butuh AGENTMON_ADMIN_SECRET (rahasia admin relay itu), diisi lewat lingkungan.");
+    return 1;
+  }
 
   // 1. Deteksi agent.
   const claudeProgram = find(["claude", "claude.cmd", "claude.exe", "claude.ps1"]);
@@ -483,13 +508,27 @@ export async function runSetup(options: SetupOptions): Promise<number> {
     out("  Agar izin bisa dijawab dari HP, jalankan dengan AGENTMON_HOLD=1. Sesi Claude Code yang SUDAH terbuka perlu dimulai ulang agar memuat hook.");
   }
 
+  if (wanted && !options.dryRun && !registeredAt(options.home, wanted)) {
+    const code = await (options.register ?? runRegister)({
+      relayUrl: wanted,
+      adminSecret: adminSecret as string,
+      home: options.home,
+      allowInsecure: env.AGENTMON_RELAY_INSECURE === "1",
+      envOverridesSaved: Boolean(env.AGENTMON_RELAY_URL?.trim() && env.AGENTMON_RELAY_TOKEN?.trim()),
+      out,
+      err,
+    });
+    if (code !== 0) return code;
+  }
+
   if (options.noPair || options.dryRun) {
     out(options.dryRun ? "Pairing dilewati (--dry-run)." : "Pairing dilewati (--no-pair).");
     return 0;
   }
   let relay;
   try {
-    relay = resolveRelayConfig(env, options.home);
+    // Dengan --relay, pairing memakai relay yang baru dipilih, bukan yang tertinggal di lingkungan.
+    relay = resolveRelayConfig(wanted ? {} : env, options.home);
   } catch (error) {
     // Hook sudah terpasang; yang gagal hanya langkah pairing, jadi tetap berhasil dengan peringatan.
     err(`Pairing dilewati: ${error instanceof Error ? error.message : String(error)}`);
@@ -499,7 +538,8 @@ export async function runSetup(options: SetupOptions): Promise<number> {
     out("Pairing: laptop ini belum terdaftar ke relay. Daftarkan dulu dengan perintah `register`, lalu jalankan `pair` untuk QR.");
     return 0;
   }
-  const appUrl = env.AGENTMON_APP_URL?.trim();
+  // Pada relay sendiri (docs/self-host.md) aplikasi HP ada di alamat yang sama tanpa /relay.
+  const appUrl = env.AGENTMON_APP_URL?.trim() || (wanted && /\/relay\/?$/.test(wanted) ? wanted.replace(/\/relay\/?$/, "") : undefined);
   if (!appUrl) {
     out("Pairing: isi AGENTMON_APP_URL (alamat aplikasi HP), lalu jalankan `pair` untuk QR.");
     return 0;

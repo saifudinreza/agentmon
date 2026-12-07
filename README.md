@@ -31,7 +31,7 @@ AgentMon adalah alat **review**, bukan alat kendali jarak jauh umum. Ia tidak me
 
 ## Mulai
 
-Panduan langkah demi langkah: [docs/panduan-pengguna.md](docs/panduan-pengguna.md). Kebutuhan: Node 22 atau lebih baru, pnpm, Claude Code, dan relay yang Anda jalankan sendiri ([docs/deploy.md](docs/deploy.md), [docs/relay.md](docs/relay.md)).
+Panduan langkah demi langkah: [docs/panduan-pengguna.md](docs/panduan-pengguna.md). Kebutuhan: Node 22 atau lebih baru, pnpm, Claude Code, dan relay yang Anda jalankan sendiri (satu perintah: [docs/self-host.md](docs/self-host.md); layanan terkelola: [docs/deploy.md](docs/deploy.md); rincian: [docs/relay.md](docs/relay.md)).
 
 ## Dokumentasi
 

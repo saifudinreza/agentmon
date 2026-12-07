@@ -653,3 +653,49 @@ describe("perintah CLI: setup", () => {
     expect(await runCli(["setup"], { env: { AGENTMON_HOME: k.home, AGENTMON_PORT: "abc" }, ...io })).toBe(1);
   });
 });
+
+describe("setup --relay (#055)", () => {
+  const RELAY = "https://relay.contoh.com/relay";
+
+  test("tanpa rahasia admin: berhenti sebelum mengubah apa pun", async () => {
+    const k = fresh();
+    const r = await setup({ ...k, relayUrl: RELAY });
+    expect(r.code).toBe(1);
+    expect(existsSync(k.file)).toBe(false);
+  });
+
+  test("mendaftar ke relay itu lalu pairing; alamat aplikasi diturunkan dan relay di lingkungan diabaikan", async () => {
+    const k = fresh();
+    const seen: { register?: string; pair?: { relayUrl: string; appUrl: string } } = {};
+    const r = await setup({
+      ...k,
+      relayUrl: RELAY,
+      noPair: false,
+      env: { AGENTMON_ADMIN_SECRET: "s".repeat(64), AGENTMON_RELAY_URL: "https://lama.contoh.com", AGENTMON_RELAY_TOKEN: "t".repeat(64) },
+      register: async (o) => {
+        seen.register = o.relayUrl;
+        writeFileSync(join(o.home, "relay.json"), JSON.stringify({ relayUrl: o.relayUrl, token: "n".repeat(64) }));
+        return 0;
+      },
+      pair: async (o) => {
+        seen.pair = { relayUrl: o.relayUrl, appUrl: o.appUrl };
+        return 0;
+      },
+    });
+    expect(r.code).toBe(0);
+    expect(seen).toEqual({ register: RELAY, pair: { relayUrl: RELAY, appUrl: "https://relay.contoh.com" } });
+  });
+
+  test("sudah terdaftar di relay itu: tidak mendaftar ulang dan tidak butuh rahasia", async () => {
+    const k = fresh();
+    writeFileSync(join(k.home, "relay.json"), JSON.stringify({ relayUrl: RELAY, token: "n".repeat(64) }));
+    const r = await setup({ ...k, relayUrl: `${RELAY}/`, register: async () => 1 });
+    expect(r.code).toBe(0);
+  });
+
+  test("pendaftaran gagal: kodenya diteruskan", async () => {
+    const k = fresh();
+    const r = await setup({ ...k, relayUrl: RELAY, env: { AGENTMON_ADMIN_SECRET: "s".repeat(64) }, register: async () => 1 });
+    expect(r.code).toBe(1);
+  });
+});
