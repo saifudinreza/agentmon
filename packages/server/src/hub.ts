@@ -27,7 +27,7 @@
 //   5. Log tidak pernah memuat isi pesan maupun token.
 import { ClientFrameSchema, type Envelope, type RelayErrorCode, type RelayRole, type ServerFrame } from "@agentmon/shared";
 import type { RelayDirectory } from "./directory";
-import { silentLogger, type Logger } from "./logger";
+import { describeError, silentLogger, type Logger } from "./logger";
 import { createRateLimiter, type RateLimiter } from "./rate-limit";
 
 // Sebuah koneksi dilihat hub hanya sebagai beberapa kemampuan sederhana: mengirim teks, menutup diri,
@@ -157,7 +157,7 @@ export function createRelayHub(options: RelayHubOptions) {
     try {
       session.conn.send(JSON.stringify(frame));
     } catch (error) {
-      logger.error(`gagal mengirim ke koneksi: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(`gagal mengirim ke koneksi: ${describeError(error)}`);
     }
   }
 
@@ -244,7 +244,7 @@ export function createRelayHub(options: RelayHubOptions) {
           try {
             stored = await options.persist(frame.event);
           } catch (error) {
-            logger.error(`gagal menyimpan event: ${error instanceof Error ? error.message : String(error)}`);
+            logger.error(`gagal menyimpan event: ${describeError(error)}`);
             return;
           }
           if (session.closed) return; // putus selagi menyimpan: tidak di-ack; kiriman ulang dikenali sebagai sudah tersimpan
@@ -313,7 +313,7 @@ export function createRelayHub(options: RelayHubOptions) {
     try {
       target.conn.send(text);
     } catch (error) {
-      logger.error(`gagal meneruskan: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(`gagal meneruskan: ${describeError(error)}`);
     }
   }
 
@@ -343,7 +343,7 @@ export function createRelayHub(options: RelayHubOptions) {
     } catch (error) {
       // Gagal menghitung: kirim 0, bukan diam. Laptop yang masih memegang angka lama akan menahan aksi tanpa ada
       // yang bisa menjawab; 0 membuatnya kembali ke prompt terminal (aman).
-      logger.error(`gagal menghitung kehadiran: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(`gagal menghitung kehadiran: ${describeError(error)}`);
     }
     if (presenceSeq.get(machineId) !== ticket) return; // ada hitungan yang lebih baru
     if (machines.get(machineId) === target) send(target, { kind: "presence", reachable });
@@ -365,7 +365,7 @@ export function createRelayHub(options: RelayHubOptions) {
       id = await directory.authenticate(role, token);
     } catch (error) {
       // Gagal memeriksa (misalnya database mati) diperlakukan sebagai DITOLAK, bukan diloloskan.
-      logger.error(`gagal memeriksa token: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(`gagal memeriksa token: ${describeError(error)}`);
     }
     if (session.closed) return; // koneksi sudah putus selagi menunggu
     if (id === undefined) return reject(session, "unauthorized", "token tidak dikenal", CLOSE.unauthorized);
@@ -431,7 +431,7 @@ export function createRelayHub(options: RelayHubOptions) {
           session.queue = session.queue
             .then(() => handle(session, data))
             .catch((error: unknown) => {
-              logger.error(`kesalahan memproses pesan: ${error instanceof Error ? error.message : String(error)}`);
+              logger.error(`kesalahan memproses pesan: ${describeError(error)}`);
             });
           return session.queue;
         },

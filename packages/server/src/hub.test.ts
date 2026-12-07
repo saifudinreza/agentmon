@@ -136,7 +136,7 @@ describe("autentikasi", () => {
     const result = await connect(hub, "machine", TOKENS.m1);
     expect(result.fake.errors()).toEqual(["unauthorized"]);
     expect(result.fake.state.closed).toBeDefined();
-    expect(logs.join("\n")).toContain("database mati");
+    expect(logs.join("\n")).toContain("gagal memeriksa token: Error");
   });
 
   test("koneksi yang putus selagi token diperiksa tidak terdaftar", async () => {
@@ -767,6 +767,23 @@ describe("menyimpan event sebelum diteruskan dan di-ack (persist)", () => {
     expect(stored).toEqual([expect.objectContaining({ id: event.id, machineId: "m1", seq: 7, type: "tool.completed" })]);
   });
 
+  test("galat penyimpanan ala Drizzle (pesan memuat SQL dan nilai) tidak membocorkan isi event, token, atau nilai lain ke log (#035)", async () => {
+    const RAHASIA = "isi-rahasia-pengguna-rm-rf";
+    const { hub, logs } = setup({
+      persist: async () => {
+        const cause = Object.assign(new Error(`duplicate key ${RAHASIA}`), { code: "23505" });
+        throw Object.assign(new Error(`Failed query: insert into "events" values ($1)\nparams: ${RAHASIA},tokenhash`), { name: "DrizzleQueryError", cause });
+      },
+    });
+    const m1 = await connect(hub, "machine", TOKENS.m1);
+    await send(m1.session, { kind: "event", event: envelope("m1") });
+    const log = logs.join("\n");
+    expect(log).toContain("gagal menyimpan event: DrizzleQueryError kode=23505");
+    expect(log).not.toContain(RAHASIA);
+    expect(log).not.toContain("params");
+    expect(log).not.toContain(TOKENS.m1);
+  });
+
   test("gagal menyimpan: TIDAK di-ack dan TIDAK diteruskan, lalu kiriman ulang diproses lagi (bukan dianggap sudah selesai)", async () => {
     let fail = true;
     const attempts: string[] = [];
@@ -784,7 +801,8 @@ describe("menyimpan event sebelum diteruskan dan di-ack (persist)", () => {
     await send(m1.session, { kind: "event", event });
     expect(acks(m1.fake)).toEqual([]);
     expect(d1.fake.events()).toEqual([]);
-    expect(logs.join("\n")).toContain("gagal menyimpan event: database mati");
+    expect(logs.join("\n")).toContain("gagal menyimpan event: Error");
+    expect(logs.join("\n")).not.toContain("database mati"); // pesan galat tidak pernah ke log
 
     fail = false;
     await send(m1.session, { kind: "event", event }); // laptop mengirim ulang

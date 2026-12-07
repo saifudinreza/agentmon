@@ -15,7 +15,7 @@
 import type { Agent, Envelope } from "@agentmon/shared";
 import { and, asc, desc, eq, gt, gte, inArray, lt, isNotNull, or, sql } from "drizzle-orm";
 import type { Logger } from "../logger";
-import { silentLogger } from "../logger";
+import { describeError, silentLogger } from "../logger";
 import type { Database } from "./connect";
 import { events, pairingCodes, sessions } from "./schema";
 
@@ -269,7 +269,7 @@ export function startRetention(options: RetentionOptions): { stop(): void; runNo
       logger.info(`retensi: ${result.events} event, ${result.sessions} sesi, ${result.pairingCodes} kode pairing dihapus`);
       return result;
     } catch (error) {
-      logger.error(`retensi gagal: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(`retensi gagal: ${describeError(error)}`);
       return undefined;
     }
   };

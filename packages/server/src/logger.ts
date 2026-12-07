@@ -9,6 +9,19 @@ export type Logger = {
   error(message: string): void;
 };
 
+/**
+ * Ringkasan galat yang AMAN untuk log: hanya jenis galat dan kode pendek (mis. kode SQLSTATE `23505` atau `ECONNRESET`), TIDAK PERNAH `message`.
+ * Alasannya: pesan galat Drizzle berbentuk "Failed query: <SQL> params: <nilai>", jadi satu INSERT event yang gagal akan menulis isi event, hash
+ * token, atau kunci langganan push ke log. Pesan driver lain juga bisa memuat nilai baris. Semua catatan galat di relay wajib lewat fungsi ini.
+ */
+export function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return "galat";
+  const code = [error, (error as { cause?: unknown }).cause]
+    .map((e) => (typeof e === "object" && e !== null ? (e as { code?: unknown }).code : undefined))
+    .find((c): c is string => typeof c === "string" && /^[A-Z0-9_]{3,40}$/.test(c));
+  return code ? `${error.name} kode=${code}` : error.name;
+}
+
 // Pencatat yang tidak menulis apa pun (bawaan untuk test).
 export const silentLogger: Logger = { info: () => undefined, error: () => undefined };
 

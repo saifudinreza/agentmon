@@ -16,7 +16,7 @@ import { WebSocketServer } from "ws";
 import type { RelayDirectory } from "./directory";
 import { mountDeviceApi, type DeviceApiOptions } from "./device-api";
 import { createRelayHub, DEFAULT_LIMITS, type RelayHub, type RelayHubOptions, type RelayLimits } from "./hub";
-import { silentLogger, type Logger } from "./logger";
+import { describeError, silentLogger, type Logger } from "./logger";
 import { mountPairingRoutes, type PairingRoutesOptions } from "./pairing-http";
 import { mountAdminRoutes, type AdminRoutesOptions } from "./admin-http";
 
@@ -74,7 +74,7 @@ export async function startRelayServer(options: RelayServerOptions): Promise<Run
   // Galat tak terduga (misalnya database sesaat tidak terjangkau): jawab 500 yang polos dan catat.
   // Tidak ada rincian ke klien, dan pairing tetap gagal tertutup (tidak ada kredensial yang keluar).
   app.onError((error, c) => {
-    logger.error(`galat HTTP: ${error.message}`);
+    logger.error(`galat HTTP: ${describeError(error)}`);
     return c.json({ error: "internal" }, 500);
   });
   const server = createAdaptorServer({ fetch: app.fetch }) as Server;
@@ -111,7 +111,7 @@ export async function startRelayServer(options: RelayServerOptions): Promise<Run
     ws.on("close", () => session.closed());
     // WAJIB ada penangan galat: tanpa ini, galat soket (misalnya pesan melebihi maxPayload)
     // menjatuhkan seluruh proses. Pesan galat dari `ws` tidak memuat isi pesan.
-    ws.on("error", (error) => logger.error(`kesalahan soket: ${error.message}`));
+    ws.on("error", (error) => logger.error(`kesalahan soket: ${describeError(error)}`));
   });
 
   // ---- Detak: ping ke semua soket. Penyapuan berjalan di jadwalnya sendiri yang lebih rapat. ----
