@@ -44,9 +44,10 @@ export type RelayClientOptions = {
   decide: (input: unknown) => unknown;
   /**
    * Menangani perintah dari HP selain keputusan izin (mis. rollback). Mengembalikan isi balasan untuk HP yang
-   * mengirimnya, atau undefined bila tidak ada balasan. Bila tidak diisi, perintah lain diabaikan.
+   * mengirimnya, atau undefined bila tidak ada balasan. Bila tidak diisi, perintah lain diabaikan. `meta.signed` benar bila E2E aktif, yaitu perintah
+   * ini sudah lolos tanda tangan HP dan anti-replay (#034); perintah yang mengubah aturan (#038) wajib memeriksanya.
    */
-  onCommand?: (body: Record<string, unknown>, deviceId: string) => Promise<Record<string, unknown> | undefined>;
+  onCommand?: (body: Record<string, unknown>, deviceId: string, meta: { signed: boolean }) => Promise<Record<string, unknown> | undefined>;
   logger?: Logger;
   /**
    * Enkripsi ujung-ke-ujung (issue #033). Begitu aktif (ada HP terpercaya), event disegel sebelum dikirim (gagal menyegel = event dibuang, tidak pernah
@@ -347,7 +348,7 @@ export function createRelayClient(options: RelayClientOptions): RelayClient {
       if (options.onCommand) {
         // Perintah lain (mis. rollback) dijalankan di luar jalur ini dan bisa memakan waktu; balasannya dikirim setelah selesai.
         void options
-          .onCommand(body, deviceId)
+          .onCommand(body, deviceId, { signed: options.e2e?.active() === true })
           .then((result) => {
             if (result !== undefined) sendReply(deviceId, result);
             else logger?.info(`relay: perintah tidak dikenal type=${printable(String(type))}`);

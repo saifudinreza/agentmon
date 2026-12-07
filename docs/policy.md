@@ -2,7 +2,7 @@
 
 Mesin aturan di laptop yang memutuskan satu permintaan izin: **izinkan otomatis**, **tanya** (naik ke HP), atau **tolak otomatis**. Kodenya di `packages/bridge/src/policy/`. Rujukan: PRD §9 (delapan aturan keselamatan), FR-80 sampai FR-84.
 
-> **Sudah tersambung ke hook** (issue #037, lihat bagian "Tersambung ke hook" di bawah). Tampilan aturan aktif di HP ada di #038. Tanpa berkas `policy.json`, tidak ada aksi yang diputuskan otomatis dan semuanya berjalan seperti sebelumnya.
+> **Sudah tersambung ke hook** (issue #037, lihat bagian "Tersambung ke hook" di bawah). Melihat dan mengubah aturan dari HP: bagian "Aturan dari HP" di bawah (#038). Tanpa berkas `policy.json`, tidak ada aksi yang diputuskan otomatis dan semuanya berjalan seperti sebelumnya.
 
 ## Tiga hasil
 | Hasil | Arti |
@@ -125,12 +125,25 @@ Garis dasarnya hanya menghitung aksi yang **memang akan ditanyakan Claude Code**
 
 Yang tetap naik ke HP: keenam aksi berisiko, dan dua `npm test` yang dijalankan **setelah** agent mengedit berkas (celah skrip). Tujuh aksi lainnya (tes, lint, edit di `src/` dan `docs/`) diputuskan otomatis dan tercatat. Penghematan terbesar datang dari tes dan edit yang berulang; aksi berisiko tidak berkurang.
 
+## Aturan dari HP (#038)
+Tiga perintah dari HP (bentuknya di `packages/shared/src/policy-remote.ts`, penanganannya di `packages/bridge/src/policy/remote.ts`):
+
+| Perintah | Fungsi | Perlu tanda tangan |
+|---|---|---|
+| `policy.list` | Membalas aturan milik pengguna dan masalah berkas | Tidak (hanya baca) |
+| `policy.add` | Menambah SATU aturan `allow` untuk satu perintah shell persis | **Ya** |
+| `policy.remove` | Mencabut aturan menurut nomornya | **Ya** |
+
+"Bertanda tangan" berarti perintah itu lolos pemeriksaan E2E di daemon (tanda tangan HP, bukan HP dicabut, nomor perintah belum pernah dipakai). Tanpa E2E aktif, perubahan dijawab `unsigned` dan berkas tidak disentuh.
+
+HP hanya mengusulkan; laptop memutuskan. Yang ditambah hanya aturan izinkan yang **sempit**: perintah persis tanpa `*` dan tanpa karakter shell, dan hanya bila **mesin policy sendiri** benar-benar akan mengizinkannya (risiko tinggi, sedang yang tidak lolos, dan yang tidak bisa dianalisis ditolak dengan `not_allowed`). Nomor aturan (`hp-xxxxxxxx`) dibuat laptop. Berkas aturan yang rusak tidak pernah ditimpa. Aturan baru berlaku pada keputusan berikutnya tanpa memulai ulang daemon.
+
 ## Batas yang perlu diketahui
 - **Perubahan yang sudah ada sebelum sesi mulai tidak terlacak.** Catatan "sudah mengubah proyek" hanya melihat apa yang dilakukan agent di sesi yang dilihat daemon. Bila sesi sebelumnya (yang Anda setujui, atau aturan Anda izinkan) menulis berkas tes jahat lalu Anda memulai sesi baru, `npm test` di sesi baru berjalan otomatis. Begitu pula perubahan yang terjadi saat daemon mati (hook gagal dan Claude Code berjalan tanpa AgentMon). Pertahanan sebenarnya butuh sidik jari isi berkas proyek; dilacak di issue terpisah.
 - **Checkpoint tidak mencakup semuanya.** Checkpoint memotret berkas yang dilacak git dan yang belum dilacak, tetapi **tidak** berkas yang di-`.gitignore` dan tidak isi submodule. Edit yang "aman" karena checkpoint berhasil tetap tidak bisa dipulihkan bila mengenai berkas semacam itu.
 - **`acceptEdits`.** Di mode ini Claude Code sendiri sudah menerima edit; `approval.auto_resolved` tetap dicatat bila aturan Anda cocok, jadi hitungan `autoApproved` bisa mencakup edit yang toh tidak akan ditanyakan.
 - **Keputusan otomatis bergantung pada perilaku Claude Code yang terdokumentasi** (PreToolUse `allow` tidak menimpa aturan deny/ask). Itu dari dokumentasi resmi, bukan dari uji pada versi Claude Code Anda; versi yang lebih lama bisa berbeda. Bila Anda memakai aturan deny atau ask di pengaturan Claude Code, coba satu kali dengan perintah yang kena aturannya untuk memastikan.
-- **Mengubah aturan dari HP** (#038) butuh keputusan bertanda tangan (#034, belum ada); sampai itu, aturan hanya diubah di laptop.
+- **Mengubah aturan dari HP** (#038) hanya diterima bila perintahnya bertanda tangan (E2E aktif, #033/#034); lihat "Aturan dari HP" di bawah. Tanpa E2E, HP hanya bisa MELIHAT aturan.
 - **Pola `*` mempercayai kata biasa.** `cat *` mengizinkan `cat src/a.ts`. Perintah yang menulis ke argumen posisional di luar daftar yang dilarang (di atas) tetap bisa lolos lewat `*`; jangan beri `*` pada perintah yang tidak Anda pahami argumennya.
 - **Kerahasiaan bacaan lewat `*` bergantung pada daftar nama berkas rahasia milik penilai** (`.env`, `*.pem`, `.dev.vars`, `local.settings.json`, ...). Berkas rahasia bernama tak lazim (`passwords.txt`, `notes-prod.md`) **bisa terbaca otomatis** oleh `cat *`, `Get-Content *`, atau alat Read. Untuk perintah yang membaca isi, lebih aman memakai pola persis atau aturan `paths` yang menyebut folder tertentu. Revisi git (`HEAD~1`, sha, `main~2`) untuk `git show/diff/grep/cat-file/blame` tidak lewat `*` karena riwayat bisa memuat rahasia yang pernah di-commit; tulis pola persis bila perlu. Nama cabang polos (`git diff main`) tidak terdeteksi.
 - **Tautan simbolik dan junction** diselesaikan (realpath) secara bawaan oleh mesin ini, jadi `src/lnk/x` yang menunjuk ke luar proyek ditanyakan. Penyambung (#037) dan CLI memakai bawaan itu; jangan menimpanya dengan fungsi yang tidak menyelesaikan tautan.

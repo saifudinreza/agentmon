@@ -50,6 +50,7 @@ async function harness(options: { trust: boolean }) {
   if (options.trust) saveE2e(home, trustDevice(state, DEVICE, { name: "HP", kx: toB64(s, phone.kx.publicKey), sign: toB64(s, phone.sign.publicKey) }, new Date()));
   const keys = phoneSessionKeys(s, phone.kx, fromB64(s, state.kx.publicKey));
   const decisions: Array<Record<string, unknown>> = [];
+  const commands: Array<{ body: Record<string, unknown>; signed: boolean }> = [];
   const e2e = createDaemonE2e({ s, home, machineId: MACHINE, logger: silent });
   const client: RelayClient = createRelayClient({
     url: `ws://127.0.0.1:${port}`,
@@ -57,6 +58,7 @@ async function harness(options: { trust: boolean }) {
     machineId: MACHINE,
     decide: (input) => (decisions.push(input as Record<string, unknown>), { ok: true }),
     e2e,
+    onCommand: async (body, _deviceId, meta) => (commands.push({ body, signed: meta.signed }), { type: "ok" }),
     logger: silent,
     reconnectMinMs: 10,
     reconnectMaxMs: 40,
@@ -67,7 +69,7 @@ async function harness(options: { trust: boolean }) {
   const sendCommand = (body: unknown) => socket?.send(JSON.stringify({ kind: "command", deviceId: DEVICE, body }));
   const phoneCommand = (body: Record<string, unknown>) =>
     sealSigned(s, keys.tx, phone.sign.privateKey, { direction: "command", machineId: MACHINE, deviceId: DEVICE }, utf8(JSON.stringify(body)));
-  return { client, received, decisions, sendCommand, phoneCommand, keys, laptopSign: fromB64(s, state.sign.publicKey) };
+  return { client, received, decisions, commands, sendCommand, phoneCommand, keys, laptopSign: fromB64(s, state.sign.publicKey) };
 }
 
 let n = 0;
@@ -170,5 +172,32 @@ describe("klien relay + E2E aktif", () => {
     await vi.waitFor(() => expect(h.decisions).toHaveLength(2));
     expect(h.decisions).toHaveLength(2); // hanya perintah pertama dan penanda; replay tidak ditambah
     expect(h.received.filter((f) => f.kind === "reply")).toHaveLength(repliesSebelum + 1); // hanya balasan penanda; replay gagal autentikasi: tanpa balasan
+  });
+
+  // --- #038: perintah pengubah aturan hanya bertanda tangan bila E2E aktif ---
+  test("perintah lain dari HP terpercaya diteruskan ke onCommand dengan signed=true", async () => {
+    const h = await harness({ trust: true });
+    h.sendCommand(h.phoneCommand({ type: "policy.add", commandId: "c-pol-1", tool: "Bash", command: "git status" }));
+    await vi.waitFor(() => expect(h.commands).toHaveLength(1));
+    expect(h.commands[0]).toMatchObject({ signed: true, body: { type: "policy.add" } });
+  });
+
+  test("tanpa E2E aktif, perintah polos diteruskan dengan signed=false (penangan wajib menolak perubahan aturan)", async () => {
+    const h = await harness({ trust: false });
+    h.sendCommand({ type: "policy.add", commandId: "c-pol-2", tool: "Bash", command: "git status" });
+    await vi.waitFor(() => expect(h.commands).toHaveLength(1));
+    expect(h.commands[0]).toMatchObject({ signed: false });
+  });
+
+  test("perintah pengubah aturan yang diputar ulang atau bertanda tangan palsu tidak sampai ke onCommand", async () => {
+    const h = await harness({ trust: true });
+    const sealed = h.phoneCommand({ type: "policy.remove", commandId: "c-pol-3", ruleId: "hp-1" });
+    h.sendCommand(sealed);
+    await vi.waitFor(() => expect(h.commands).toHaveLength(1));
+    h.sendCommand(sealed); // diputar ulang
+    h.sendCommand({ type: "policy.remove", commandId: "c-pol-4", ruleId: "hp-1" }); // polos saat E2E aktif
+    h.sendCommand(h.phoneCommand({ type: "approval.decision", commandId: "c-penanda", approvalId: "tidak-ada", decision: "deny" })); // penanda berurutan
+    await vi.waitFor(() => expect(h.received.filter((f) => f.kind === "reply").length).toBeGreaterThan(1));
+    expect(h.commands).toHaveLength(1);
   });
 });
