@@ -264,13 +264,13 @@ describe("review per bagian", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  test("tombol kirim mati saat koneksi putus (keputusan tidak bisa dikirim)", async () => {
+  test("tombol kirim tetap hidup saat koneksi putus (keputusan diantrekan, #054)", async () => {
     await open(withDiff(diffOf(2)));
     await startReview();
     click("Terima");
     click("Terima");
     act(() => connection.onStatus("offline"));
-    await waitFor(() => expect((screen.queryByRole("button", { name: "Kirim: setujui semua" }) as HTMLButtonElement | null)?.disabled ?? true).toBe(true));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Kirim: setujui semua" }) as HTMLButtonElement).disabled).toBe(false));
   });
 
   test("teks dari agent dengan karakter berbahaya ditampilkan sebagai kodenya", async () => {

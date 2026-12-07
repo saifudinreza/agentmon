@@ -13,6 +13,7 @@
 //           dan `H` sama dengan yang laptop kirim, dan izin yang terpotong tidak boleh disetujui. Gagal di mana pun: tidak ada keputusan.
 //   BALASAN `sealReply(deviceId, body)`: dienkripsi dan ditandatangani laptop, supaya relay tidak bisa memalsukan "berhasil".
 // Keadaan dibaca dari `e2e.json` setiap kali berubah (pair/revoke dijalankan di proses lain); tidak ada yang perlu memulai ulang daemon.
+import { packPayload } from "./pack";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,7 +26,6 @@ import {
   openSigned,
   sealEvent,
   sealSigned,
-  utf8,
   type Sodium,
 } from "@agentmon/shared/crypto";
 import { currentDataKey, E2E_FILE, loadE2e, trustedDevices, type StoredE2e } from "./e2e-store";
@@ -184,7 +184,7 @@ export function createDaemonE2e(options: DaemonE2eOptions): DaemonE2e {
       const current = state();
       if (!current || trustedDevices(current).length === 0) throw new Error("e2e: tidak ada HP terpercaya (atau berkas kunci rusak); event tidak dikirim polos");
       const payload = event.payload;
-      const plaintext = utf8(JSON.stringify(payload ?? null));
+      const plaintext = packPayload(payload);
       const approvalId = APPROVAL_EVENTS.has(event.type) && isObject(payload) && typeof payload.approvalId === "string" ? payload.approvalId : undefined;
       const expiresAt = event.type === "approval.requested" && isObject(payload) && typeof payload.expiresAt === "string" ? payload.expiresAt : undefined;
       if (event.type === "approval.requested" && (approvalId === undefined || expiresAt === undefined || Number.isNaN(Date.parse(expiresAt)))) throw new Error("e2e: event izin tanpa approvalId atau expiresAt yang sah");
@@ -264,7 +264,7 @@ export function createDaemonE2e(options: DaemonE2eOptions): DaemonE2e {
         return undefined;
       }
       if (!known) return undefined;
-      const box = sealSigned(s, known.keys.tx, fromB64(s, current.sign.privateKey), { direction: "reply", machineId, deviceId }, utf8(JSON.stringify(body)));
+      const box = sealSigned(s, known.keys.tx, fromB64(s, current.sign.privateKey), { direction: "reply", machineId, deviceId }, packPayload(body));
       return { n: box.n, c: box.c, s: box.s };
     },
   };

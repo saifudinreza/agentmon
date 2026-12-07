@@ -35,6 +35,8 @@ export type SessionLoad = "loading" | "ready" | "error" | "not-found";
 
 /**
  * Nasib sebuah keputusan yang dikirim dari HP ini:
+ *   queued     HP sedang offline; dikirim saat tersambung lagi, HANYA bila permintaannya masih sama
+ *   stale      antrean tidak dikirim: permintaan sudah selesai, kedaluwarsa, atau berubah
  *   sending    sedang dikirim lewat koneksi
  *   sent       sudah dikirim, menunggu konfirmasi laptop
  *   applied    keputusan ini yang berlaku (`status` = hasilnya)
@@ -42,7 +44,7 @@ export type SessionLoad = "loading" | "ready" | "error" | "not-found";
  *   expired    permintaan sudah lewat batas waktu atau tidak dikenal laptop lagi
  *   failed     tidak sampai atau ditolak (`reason`): bisa dicoba lagi
  */
-export type DecisionPhase = "sending" | "sent" | "applied" | "conflict" | "expired" | "failed";
+export type DecisionPhase = "queued" | "stale" | "sending" | "sent" | "applied" | "conflict" | "expired" | "failed";
 export type DecisionFailure = "offline" | "laptop-offline" | "not-allowed" | "rate-limited" | "invalid" | "unconfirmed";
 export type DecisionState = {
   phase: DecisionPhase;
@@ -92,6 +94,8 @@ export type RelayStore = {
   retrySession(machineId: string, sessionId: string): void;
   /** Mengirim keputusan sebuah izin ke laptop. Hasilnya tampil di `decisions`. */
   decide(machineId: string, approvalId: string, decision: "approve" | "deny" | "partial", comment?: string, hunks?: readonly HunkDecision[]): void;
+  /** Membatalkan keputusan yang masih di antrean (belum terkirim). */
+  cancelQueued(machineId: string, approvalId: string): void;
   /**
    * Mengirim perintah ke laptop dan menunggu balasannya (dicocokkan lewat nomor perintah). Nomor perintah diisi store.
    * Tidak pernah menolak (reject): kegagalan jaringan, laptop mati, ditolak relay, dan waktu habis menjadi `ok: false`.
@@ -130,6 +134,15 @@ const EXPECTED_STATUS = { approve: "approved", deny: "denied", partial: "partial
 
 export const sessionKey = (machineId: string, sessionId: string) => `${machineId}/${sessionId}`;
 
+// Sidik isi sebuah permintaan izin. Kunci objek diurutkan: relay menyimpan JSON di database yang tidak menjaga urutan kunci.
+const stable = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (typeof value !== "object" || value === null) return JSON.stringify(value) ?? "null";
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record).filter((k) => record[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable(record[k])}`).join(",")}}`;
+};
+const fingerprint = (a: PendingApproval) => stable([a.sessionId, a.toolName, a.toolInput, a.diff, a.truncated === true, a.expiresAt]);
+
 // Gabungan ringkasan dari relay dan yang diperbarui lokal oleh event langsung: yang lebih baru menang per sesi.
 function mergeSessions(fetched: readonly SessionSummary[], local: readonly SessionSummary[]): readonly SessionSummary[] {
   const byId = new Map(fetched.map((s) => [s.sessionId, s]));
@@ -152,7 +165,10 @@ function applyResolution(state: RelayState, machineId: string, approvalId: strin
 
   let decisions = state.decisions;
   const mine = decisions[key];
-  if (mine && (mine.phase === "sending" || mine.phase === "sent")) {
+  if (mine?.phase === "queued") {
+    // Belum pernah terkirim: hasil yang berlaku pasti bukan dari keputusan ini.
+    decisions = { ...decisions, [key]: { ...mine, phase: "conflict", status } };
+  } else if (mine && (mine.phase === "sending" || mine.phase === "sent")) {
     // Belum ada balasan laptop, tetapi hasilnya sudah terlihat dari event: cocok dengan keputusan kita atau tidak.
     const matches = status === EXPECTED_STATUS[mine.decision];
     decisions = { ...decisions, [key]: { ...mine, phase: matches ? "applied" : "conflict", status } };
@@ -255,6 +271,7 @@ export function createRelayStore(options: RelayStoreOptions): RelayStore {
           // Antrean izin yang menunggu. Yang diterima langsung selagi pengambilan berjalan tidak hilang.
           const approvals = await api.approvals();
           set((s) => ({ ...s, approvalsLoaded: true, approvals: mergeApprovals(approvals, s.approvals, s.resolved) }));
+          flushQueued(approvals);
           const caughtUp = await Promise.all([...open.values()].map((o) => catchUp(o.machineId, o.sessionId)));
           // Hanya dianggap sehat bila SEMUA berhasil: gagal menambal satu sesi tidak boleh tersembunyi.
           if (caughtUp.every(Boolean)) set((s) => (s.syncError ? { ...s, syncError: false } : s));
@@ -267,6 +284,51 @@ export function createRelayStore(options: RelayStoreOptions): RelayStore {
       syncing = undefined;
     });
     return syncing;
+  };
+
+  // ---- Antrean keputusan saat offline ----
+  // Hanya di memori: menutup aplikasi membuang antrean. Perintahnya disegel SAAT DIPUTUSKAN, jadi di laptop E2E tanda tangan HP
+  // terikat ke isi yang dilihat pengguna, bukan isi yang ada saat tersambung lagi.
+  type Queued = { machineId: string; commandId: string; wire: Record<string, unknown>; seen: string };
+  const queued = new Map<string, Queued>();
+
+  const transmit = (machineId: string, key: string, commandId: string, wire: Record<string, unknown>): boolean => {
+    if (!connection?.send({ kind: "command", machineId, body: wire })) return false;
+    sentAtByCommand.set(commandId, Date.now());
+    set((s) => {
+      const mine = s.decisions[key];
+      return mine?.commandId === commandId ? { ...s, decisions: { ...s.decisions, [key]: { ...mine, phase: "sent" } } } : s;
+    });
+
+    // Tanpa balasan dalam batas waktu: jangan menggantung selamanya.
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      sentAtByCommand.delete(commandId);
+      set((s) => {
+        const mine = s.decisions[key];
+        return mine?.commandId === commandId && mine.phase === "sent" ? { ...s, decisions: { ...s.decisions, [key]: { ...mine, phase: "failed", reason: "unconfirmed" } } } : s;
+      });
+    }, confirmTimeoutMs);
+    timers.add(timer);
+    return true;
+  };
+
+  // `fresh` = antrean izin yang BARU SAJA diambil dari relay (bukan gabungan dengan ingatan HP, yang bisa basi).
+  const flushQueued = (fresh: readonly PendingApproval[]) => {
+    for (const [key, item] of [...queued]) {
+      const mine = state.decisions[key];
+      if (mine?.commandId !== item.commandId || mine.phase !== "queued") {
+        queued.delete(key);
+        continue;
+      }
+      const now = fresh.find((a) => approvalKey(a.machineId, a.approvalId) === key);
+      if (!now || fingerprint(now) !== item.seen || !(Date.parse(now.expiresAt) > Date.now())) {
+        queued.delete(key);
+        set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { ...mine, phase: "stale" } } }));
+      } else if (transmit(item.machineId, key, item.commandId, item.wire)) {
+        queued.delete(key);
+      }
+    }
   };
 
   // ---- Event langsung ----
@@ -371,7 +433,11 @@ export function createRelayStore(options: RelayStoreOptions): RelayStore {
       token: options.token,
       ...(options.watchPage !== undefined ? { watchPage: options.watchPage } : {}),
       onEvent: handleEvent,
-      onStatus: (status) => set((s) => (s.status === "revoked" ? s : { ...s, status })),
+      onStatus: (status) => {
+        set((s) => (s.status === "revoked" ? s : { ...s, status }));
+        // Dibuka saat offline: onReady tidak akan terjadi, jadi muat dari salinan yang tersimpan.
+        if (status === "offline" && !state.machinesLoaded) void refresh();
+      },
       onReady: () => void refresh(),
       onReply: handleReply,
       onError: handleRelayError,
@@ -428,24 +494,25 @@ export function createRelayStore(options: RelayStoreOptions): RelayStore {
         set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { phase: "failed", decision, ...kept, commandId, reason: "invalid" } } }));
         return;
       }
-      const sent = connection?.send({ kind: "command", machineId, body: wire });
-      if (!sent) {
+      queued.delete(key);
+      if (transmit(machineId, key, commandId, wire)) return;
+      // Tidak tersambung. Diantrekan hanya bila HP ini memang sedang melihat permintaannya dan belum kedaluwarsa.
+      const pending = state.approvals.find((a) => approvalKey(a.machineId, a.approvalId) === key);
+      if (state.status === "revoked" || !pending || !(Date.parse(pending.expiresAt) > Date.now())) {
         set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { phase: "failed", decision, ...kept, commandId, reason: "offline" } } }));
         return;
       }
-      sentAtByCommand.set(commandId, Date.now());
-      set((s) => (s.decisions[key]?.commandId === commandId ? { ...s, decisions: { ...s.decisions, [key]: { phase: "sent", decision, ...kept, commandId } } } : s));
-
-      // Tanpa balasan dalam batas waktu: jangan menggantung selamanya.
-      const timer = setTimeout(() => {
-        timers.delete(timer);
-        sentAtByCommand.delete(commandId);
-        set((s) => {
-          const mine = s.decisions[key];
-          return mine?.commandId === commandId && mine.phase === "sent" ? { ...s, decisions: { ...s.decisions, [key]: { ...mine, phase: "failed", reason: "unconfirmed" } } } : s;
-        });
-      }, confirmTimeoutMs);
-      timers.add(timer);
+      queued.set(key, { machineId, commandId, wire, seen: fingerprint(pending) });
+      set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { phase: "queued", decision, ...kept, commandId } } }));
+    },
+    cancelQueued(machineId, approvalId) {
+      const key = approvalKey(machineId, approvalId);
+      if (!queued.delete(key)) return;
+      set((s) => {
+        const decisions = { ...s.decisions };
+        delete decisions[key];
+        return { ...s, decisions };
+      });
     },
     request(machineId, body, timeoutMs = REQUEST_TIMEOUT_MS) {
       return new Promise<RequestResult>((resolve) => {
@@ -477,6 +544,7 @@ export function createRelayStore(options: RelayStoreOptions): RelayStore {
     stop() {
       stopped = true;
       for (const waiting of [...pendingRequests.values()]) waiting.done({ ok: false, reason: "offline" });
+      queued.clear();
       for (const timer of timers) clearTimeout(timer);
       timers.clear();
       connection?.close();

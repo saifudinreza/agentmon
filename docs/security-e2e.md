@@ -93,7 +93,7 @@ HP (memindai QR)                           Relay                          Laptop
 - Fungsi: `crypto_kx_*`, `crypto_sign_*`, `crypto_auth` dan `crypto_auth_verify`, `crypto_kdf_derive_from_key` (konteks tepat 8 byte), `crypto_generichash`, `crypto_aead_xchacha20poly1305_ietf_encrypt` untuk pembungkus kunci data (AAD = `"agentmon/wrap/v1" ‖ machineId ‖ deviceId ‖ kid`, kunci = pasangan laptop→HP).
 
 ### 4.3 Enkripsi dan tanda tangan event (laptop ke HP)
-Payload dienkripsi dengan `crypto_aead_xchacha20poly1305_ietf_encrypt` memakai kunci data `kid`, nonce 24 byte acak baru **per event**, setelah di-padding (`sodium.pad`) ke kelipatan 256 byte. Lalu **laptop menandatangani** seluruhnya:
+Payload dienkripsi dengan `crypto_aead_xchacha20poly1305_ietf_encrypt` memakai kunci data `kid`, nonce 24 byte acak baru **per event**, setelah (bila lebih dari 1 KiB dan tidak menyentuh berkas sensitif) di-gzip lalu di-padding (`sodium.pad`) ke kelipatan 256 byte; lihat [hemat-data.md](hemat-data.md). Lalu **laptop menandatangani** seluruhnya:
 ```
 payload = { e: 1, kid, n: nonce, c: ciphertext, s: tanda tangan }
 s = crypto_sign_detached( "agentmon/event/v1" ‖ AAD ‖ n ‖ c , sk_laptop )

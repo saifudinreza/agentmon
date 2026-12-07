@@ -17,6 +17,7 @@
 import { computePendingApprovals, type Envelope, type PendingApproval } from "@agentmon/shared";
 import { approvalHash, openEvent, openSigned, sealSigned, SealedPayloadSchema, toB64, utf8, type SignedBox, type Sodium } from "@agentmon/shared/crypto";
 import type { RelayApi } from "../relay/api";
+import { gunzipSync } from "fflate";
 import type { Keyring } from "./keyring";
 
 export type GateStats = {
@@ -49,6 +50,10 @@ export type E2eGate = {
 };
 
 const MAX_REMEMBERED = 1000;
+
+/** Isi dari laptop: JSON, atau JSON yang di-gzip (dikenali dari dua byte pertama). Dipanggil HANYA setelah tanda tangan laptop terbukti sah. */
+const readJson = (plaintext: Uint8Array): unknown =>
+  JSON.parse(new TextDecoder().decode(plaintext[0] === 0x1f && plaintext[1] === 0x8b ? gunzipSync(plaintext) : plaintext));
 
 type Remembered = { sessionId: string; eventId: string; h: Uint8Array };
 
@@ -114,7 +119,7 @@ export function createGate(s: Sodium, keyring: Keyring, marked: (machineId: stri
 
     let payload: unknown;
     try {
-      payload = JSON.parse(new TextDecoder().decode(plaintext));
+      payload = readJson(plaintext);
     } catch {
       return reject();
     }
@@ -163,7 +168,7 @@ export function createGate(s: Sodium, keyring: Keyring, marked: (machineId: stri
       }
       try {
         const plaintext = openSigned(s, machine.rx, machine.laptopSignPublicKey, { direction: "reply", machineId, deviceId: machine.deviceId }, body);
-        const parsed: unknown = JSON.parse(new TextDecoder().decode(plaintext));
+        const parsed: unknown = readJson(plaintext);
         return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
       } catch {
         stats.rejected += 1;
