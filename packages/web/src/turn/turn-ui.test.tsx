@@ -213,3 +213,44 @@ describe("baris timeline", () => {
     expect(screen.getByRole("link", { name: "Tinjau giliran ini" }).getAttribute("href")).toBe(turnPath("m1", "s1", "t1"));
   });
 });
+
+describe("ringkasan buatan AI", () => {
+  const aiEvent = (extra: Record<string, unknown> = {}) =>
+    ev(1, {
+      type: "turn.ai_summary",
+      payload: { turnId: "t1", generatedBy: "ai", summary: "Menambah validasi input pada dua berkas.", groups: [{ title: "Validasi input", items: [{ path: "/proj/a.ts", hunkIds: ["h1", "h2"] }, { path: "/proj/b.ts" }] }], ...extra },
+    });
+
+  test("ditampilkan dengan label 'Dibuat AI', peringatan, dan kelompok per maksud", async () => {
+    relay.data.events["m1/s1"] = [recap(), aiEvent()];
+    renderApp(turnPath("m1", "s1", "t1"));
+    act(() => connection.onStatus("online"));
+    await screen.findByText("Menambah validasi input pada dua berkas.");
+    expect(screen.getByText("Dibuat AI")).toBeTruthy();
+    expect(screen.getByText(/tidak memengaruhi penilaian risiko/)).toBeTruthy();
+    expect(screen.getByText("Validasi input")).toBeTruthy();
+    expect(screen.getByText(/bagian h1, h2/)).toBeTruthy();
+  });
+
+  test("tanpa ringkasan AI (mati, gagal, atau lambat): rekap biasa tetap tampil dan tidak ada bagian ringkasan", async () => {
+    await open();
+    expect(screen.getByText("/proj/a.ts")).toBeTruthy();
+    expect(screen.queryByText("Dibuat AI")).toBeNull();
+  });
+
+  test("ringkasan untuk giliran lain tidak ditampilkan di giliran ini", async () => {
+    relay.data.events["m1/s1"] = [recap(), aiEvent({ turnId: "lain" })];
+    renderApp(turnPath("m1", "s1", "t1"));
+    act(() => connection.onStatus("online"));
+    await screen.findByText("/proj/a.ts");
+    expect(screen.queryByText("Dibuat AI")).toBeNull();
+  });
+
+  test("teks berisi markup ditampilkan sebagai teks biasa (tidak dirender)", async () => {
+    relay.data.events["m1/s1"] = [recap(), aiEvent({ summary: "<img src=x onerror=alert(1)> selesai" })];
+    renderApp(turnPath("m1", "s1", "t1"));
+    act(() => connection.onStatus("online"));
+    await screen.findByText(/<img src=x onerror=alert\(1\)> selesai/);
+    expect(document.querySelector("img")).toBeNull();
+  });
+});

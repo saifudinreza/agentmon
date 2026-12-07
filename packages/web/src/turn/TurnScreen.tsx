@@ -46,6 +46,15 @@ const FEEDBACK_RESULT_KEY = {
   invalid: "turn.feedback.invalid",
 } as const satisfies Record<string, MessageKey>;
 
+type AiSummaryPayload = Extract<z.infer<typeof EventSchema>, { type: "turn.ai_summary" }>["payload"];
+
+/** Ringkasan buatan AI untuk giliran ini, bila ada dan sah. */
+export function aiSummaryOf(envelope: Envelope, turnId: string): AiSummaryPayload | undefined {
+  if (envelope.type !== "turn.ai_summary") return undefined;
+  const parsed = EventSchema.safeParse(envelope);
+  return parsed.success && parsed.data.type === "turn.ai_summary" && parsed.data.payload.turnId === turnId ? parsed.data.payload : undefined;
+}
+
 type ReviewEvent = { ts: string; payload: Extract<z.infer<typeof EventSchema>, { type: "turn.review_requested" }>["payload"] };
 
 /** Isi rekap giliran dari sebuah event, atau undefined bila bukan rekap giliran yang sah. */
@@ -104,6 +113,13 @@ function TurnBody({ entry, machineId, sessionId, turnId, focusHeading }: { entry
     for (const envelope of events ?? []) {
       const review = reviewOf(envelope);
       if (review?.payload.turnId === turnId) return review;
+    }
+    return undefined;
+  }, [events, turnId]);
+  const ai = useMemo(() => {
+    for (const envelope of events ?? []) {
+      const found = aiSummaryOf(envelope, turnId);
+      if (found) return found;
     }
     return undefined;
   }, [events, turnId]);
@@ -169,6 +185,37 @@ function TurnBody({ entry, machineId, sessionId, turnId, focusHeading }: { entry
       <p className="rounded-lg bg-surface px-3 py-2 text-sm">
         {t("turn.summary", { minutes: Math.max(1, Math.round((p.durationMs ?? 0) / 60_000)), files: p.files.length, rejected: p.rejected ?? 0, auto: p.autoApproved ?? 0 })}
       </p>
+
+      {ai && (
+        <section aria-label={t("turn.ai.title")} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-center gap-2">
+            <h3 className="font-semibold">{t("turn.ai.title")}</h3>
+            <span className="rounded-full border border-info px-2 py-0.5 text-xs font-semibold text-info">{t("turn.ai.badge")}</span>
+          </div>
+          <p className="break-words text-sm">{ai.summary}</p>
+          {ai.groups.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-semibold text-muted">{t("turn.ai.groups")}</p>
+              <ul className="flex flex-col gap-2">
+                {ai.groups.map((group, index) => (
+                  <li key={index} className="rounded-lg bg-bg p-2">
+                    <p className="break-words text-sm font-medium">{group.title}</p>
+                    <ul className="mt-1 flex flex-col gap-0.5">
+                      {group.items.map((item) => (
+                        <li key={item.path} className="break-all text-xs text-muted">
+                          {item.path}
+                          {item.hunkIds && item.hunkIds.length > 0 ? ` · ${t("turn.ai.hunks", { ids: item.hunkIds.join(", ") })}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="text-xs text-muted">{t("turn.ai.warning")}</p>
+        </section>
+      )}
 
       <section aria-label={t("turn.files")} className="flex flex-col gap-2">
         <h3 className="font-semibold">{t("turn.files")}</h3>

@@ -145,6 +145,10 @@ export type ClaudeCodeHandlerOptions = {
   turnReviews?: TurnReviews;
   /** Lama menunggu umpan balik (ms). 0 = rekap dikirim tetapi hook tidak ditahan. Bawaan DEFAULT_REVIEW_WINDOW_MS. */
   turnReviewWindowMs?: number;
+  /** Sesi milik agent ringkasan AI (#042): SEMUA hook-nya diabaikan, supaya tidak ada hook rekursif. */
+  isInternalSession?: (sessionId: string) => boolean;
+  /** Dipanggil setelah rekap giliran dikirim (mis. untuk ringkasan AI di latar belakang). Tidak ditunggu, dan galatnya tidak pernah sampai ke agent. */
+  onTurnRecap?: (turn: { turnId: string; sessionId: string }) => void;
   registerEmitter?: (emit: (type: EventType, payload: Record<string, unknown>, sessionId: string) => void) => void;
 };
 
@@ -612,6 +616,13 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
       sessionId,
       context,
     );
+    if (record && options.onTurnRecap) {
+      try {
+        options.onTurnRecap({ turnId: record.turnId, sessionId });
+      } catch (error) {
+        context.logger.error(`pengamat rekap giliran gagal: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     if (!mayWait || !record || !reviews) return undefined;
     context.logger.info(`rekap giliran: menunggu umpan balik dari HP sampai ${Math.round(reviewWindowMs / 1000)} detik`);
     const feedback = await reviews.wait(record.turnId, reviewWindowMs);
@@ -626,6 +637,8 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
   //   context = bekal dari daemon: pencatat, identitas laptop, buku antrean izin, panel kontrol
   return async (input, context) => {
     const { logger } = context; // ambil pencatat dari bekal
+    // Agent ringkasan AI milik daemon sendiri (#042): diabaikan sepenuhnya, tanpa event, catatan, atau penahanan. Ini yang mencegah hook rekursif.
+    if (typeof input.session_id === "string" && options.isInternalSession?.(input.session_id)) return undefined;
     lastContext = context;
     try {
       options.onHookInput?.(input as Record<string, unknown>);

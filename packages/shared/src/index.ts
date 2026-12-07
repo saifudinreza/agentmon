@@ -10,6 +10,7 @@
 export const PROJECT_NAME = "AgentMon";
 
 // "export * from" = teruskan SEMUA yang di-export file itu lewat pintu ini.
+export * from "./ai-summary"; // ringkasan giliran buatan AI (opt-in)
 export * from "./approval"; // status dan keputusan approval
 export * from "./commands"; // perintah keputusan dari HP dan balasannya
 export * from "./device-api"; // jawaban API baca riwayat untuk HP

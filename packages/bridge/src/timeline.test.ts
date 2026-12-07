@@ -30,6 +30,7 @@ describe("summarizeEvent", () => {
       "agent.notification": { message: "x" },
       "agent.stopped": {},
       "turn.review_requested": { turnId: "t", files: [] },
+      "turn.ai_summary": { turnId: "t", generatedBy: "ai", summary: "Ringkasan.", groups: [] },
       "checkpoint.created": { checkpointId: "c" },
       "checkpoint.restored": { checkpointId: "c" },
       "session.recap": { durationMs: 1, filesChanged: [], rejected: 0, autoApproved: 0 },

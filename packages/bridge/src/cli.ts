@@ -30,6 +30,7 @@ import type { DaemonStatus } from "./control";
 import { countPairedDevices, runListDevices, runPair, runRevokeDevice, type PairOptions } from "./pairing";
 import { defaultE2ePairOptions } from "./pairing-e2e";
 import { autostartStatus, installAutostart, removeAutostart, reportAutostart, type AutostartOptions, type AutostartStatus } from "./autostart";
+import { loadAiSummaryConfig, QUOTA_NOTICE, setAiSummaryEnabled } from "./ai-summary/config";
 import { runPolicy } from "./policy/cli";
 import { runRegister } from "./register";
 import { toWebSocketUrl } from "./relay-client";
@@ -111,13 +112,15 @@ const USAGE = [
   "  autostart install [--hold] | remove | status",
   "                            nyalakan daemon otomatis saat masuk ke laptop (tanpa hak admin) dan nyalakan lagi bila mati",
   "  policy test|preset        uji aturan otomatis tanpa menjalankan perintah (lihat docs/policy.md)",
+  "  ai-summary status | on --yes | off",
+  "                            ringkasan giliran buatan AI (opt-in, memakai kuota agent Anda; bawaan mati)",
   "  pair                      pasangkan HP lewat QR (butuh relay terdaftar dan AGENTMON_APP_URL)",
 ].join("\n");
 
 /** Menjalankan satu perintah. Mengembalikan kode keluar (0 = berhasil). */
 export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
   const [command, ...rest] = argv;
-  if (!command || !["status", "pause", "resume", "approve", "deny", "ui", "pair", "devices", "revoke", "register", "policy", "setup", "autostart", "uninstall"].includes(command)) {
+  if (!command || !["status", "pause", "resume", "approve", "deny", "ui", "pair", "devices", "revoke", "register", "policy", "setup", "autostart", "uninstall", "ai-summary"].includes(command)) {
     deps.err(USAGE);
     return command ? 2 : 0;
   }
@@ -125,6 +128,35 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
 
   // `policy` hanya menguji dan mencetak aturan; tidak menyentuh daemon.
   if (command === "policy") return runPolicy(rest, deps, home);
+
+  // `ai-summary` menyalakan atau mematikan ringkasan AI; hanya menulis berkas pengaturan (daemon membacanya ulang tiap kali), tidak butuh daemon.
+  if (command === "ai-summary") {
+    const [action, ...flags] = rest;
+    const unknown = flags.filter((f) => f !== "--yes");
+    if (!["status", "on", "off"].includes(action ?? "") || unknown.length > 0 || (flags.length > 0 && action !== "on")) {
+      deps.err("Pemakaian: ai-summary status | ai-summary on --yes | ai-summary off");
+      return 2;
+    }
+    if (action === "status") {
+      const config = loadAiSummaryConfig(home);
+      deps.out(config.enabled ? `Ringkasan AI: MENYALA (model ${config.model}, batas ${config.timeoutSeconds} detik)` : "Ringkasan AI: mati (bawaan)");
+      return 0;
+    }
+    if (action === "off") {
+      setAiSummaryEnabled(home, false);
+      deps.out("Ringkasan AI dimatikan. Tidak ada panggilan baru ke agent; yang sedang berjalan dihentikan.");
+      return 0;
+    }
+    // `on`: menyalakan hanya setelah penjelasan kuota dibaca dan disetujui lewat --yes.
+    if (!flags.includes("--yes")) {
+      deps.out(QUOTA_NOTICE);
+      deps.err("Belum dinyalakan. Setuju? Jalankan: ai-summary on --yes");
+      return 1;
+    }
+    setAiSummaryEnabled(home, true);
+    deps.out(`${QUOTA_NOTICE}\n\nRingkasan AI dinyalakan.`);
+    return 0;
+  }
 
   // `autostart` mengatur penyalaan otomatis daemon saat masuk ke laptop; tidak butuh daemon yang sedang berjalan.
   if (command === "autostart") {

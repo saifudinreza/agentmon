@@ -48,6 +48,8 @@ export function summarizeEvent(event: AgentMonEvent): string {
       return "agent selesai satu giliran";
     case "turn.review_requested":
       return "review giliran diminta";
+    case "turn.ai_summary":
+      return "ringkasan giliran buatan AI"; // isinya sengaja tidak disimpan
     case "checkpoint.created":
       return "checkpoint dibuat";
     case "checkpoint.restored":

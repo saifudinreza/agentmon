@@ -120,6 +120,8 @@ export function describeEvent(envelope: Envelope): EventView {
     }
     case "turn.review_requested":
       return { titleKey: "event.turn.review_requested", titleParams: { count: event.payload.files.length }, detail: cleanLine(event.payload.files.join(", ")), tone: "info" };
+    case "turn.ai_summary":
+      return { titleKey: "event.turn.ai_summary", detail: cleanLine(event.payload.summary, 200), tone: "info" };
     case "checkpoint.created":
       return { titleKey: "event.checkpoint.created", tone: "neutral" };
     case "checkpoint.restored":
