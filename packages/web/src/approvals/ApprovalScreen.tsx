@@ -19,6 +19,7 @@ import { Link } from "../ui/Link";
 import { cleanLine } from "../timeline/describe";
 import { LazyDiffViewer } from "../diff/LazyDiffViewer";
 import { DiffSummaryView } from "./DiffSummaryView";
+import { HunkReview } from "./HunkReview";
 import { RiskBadge, markDanger } from "./risk";
 import { describeInput, formatDiff } from "./format";
 import { approvalKey, formatRemaining, isExpired, remainingMs, type Resolution } from "./model";
@@ -174,6 +175,7 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
   const now = useNow();
   const [comment, setComment] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [hunkMode, setHunkMode] = useState(false);
 
   const key = approvalKey(machineId, approvalId);
   const pending = state.approvals.find((a) => approvalKey(a.machineId, a.approvalId) === key);
@@ -229,6 +231,8 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
   const others = fields.filter((f) => f !== shell);
   const level = approval.risk?.level;
   const left = remainingMs(approval, now);
+  // Tinjau per bagian hanya bila ada lebih dari satu hunk yang terlihat utuh dan keputusan masih bisa dikirim.
+  const canReviewByPart = canApprove && approval.diff?.change.type === "text" && approval.diff.change.hunks.length >= 2;
 
   return (
     <div className="flex flex-col gap-3">
@@ -285,6 +289,27 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
         </Section>
       )}
       <Section title={t("approval.diff")}>{approval.diff ? <DiffSection diff={approval.diff} /> : <p className="text-sm text-muted">{t("approval.diff.none")}</p>}</Section>
+
+      {canReviewByPart && approval.diff && (
+        hunkMode ? (
+          <HunkReview
+            diff={approval.diff}
+            highRisk={level === "high"}
+            disabled={!canApprove}
+            onClose={() => setHunkMode(false)}
+            onSubmit={(result) => {
+              setHunkMode(false);
+              if (result.decision === "approve") entry.store.decide(machineId, approvalId, "approve");
+              else if (result.decision === "deny") entry.store.decide(machineId, approvalId, "deny", result.comment);
+              else entry.store.decide(machineId, approvalId, "partial", undefined, result.hunks);
+            }}
+          />
+        ) : (
+          <button type="button" onClick={() => setHunkMode(true)} className="min-h-12 rounded-lg border border-line bg-surface px-4 font-semibold">
+            {t("hunk.start")}
+          </button>
+        )
+      )}
 
       <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
         <label htmlFor={textareaId} className="text-sm font-medium">
@@ -363,7 +388,7 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
           <p className="rounded-lg bg-surface px-3 py-2 text-sm">{t("approval.resolved", { status: t(FINAL_LABEL[resolution]).toLowerCase() })}</p>
         ) : null}
         {decision?.phase === "failed" && pending && !expired && (
-          <button type="button" onClick={() => entry.store.decide(machineId, approvalId, decision.decision, decision.decision === "deny" ? comment : undefined)} className="mt-2 min-h-11 rounded-lg border border-line bg-surface px-4 text-sm">
+          <button type="button" onClick={() => entry.store.decide(machineId, approvalId, decision.decision, decision.decision === "deny" ? comment : undefined, decision.hunks)} className="mt-2 min-h-11 rounded-lg border border-line bg-surface px-4 text-sm">
             {t("approval.retry")}
           </button>
         )}
