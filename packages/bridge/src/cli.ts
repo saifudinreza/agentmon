@@ -106,7 +106,7 @@ const USAGE = [
   "                            daftarkan laptop ini ke relay (butuh AGENTMON_RELAY_URL dan AGENTMON_ADMIN_SECRET)",
   "  devices                   daftar HP yang terpasang (butuh laptop yang sudah terdaftar di relay)",
   "  revoke <nomor>            cabut sebuah HP yang hilang (butuh laptop yang sudah terdaftar di relay)",
-  "  setup [--dry-run] [--no-pair] [--claude-dir <folder>]",
+  "  setup [--dry-run] [--no-pair] [--relay <alamat>] [--claude-dir <folder>]",
   "                            pasang hook ke Claude Code (aman dijalankan berulang), lalu tampilkan QR pairing",
   "  uninstall [--dry-run] [--purge-data [--purge-policy]] [--purge-checkpoints] [--skip-relay]",
   "                            hapus hook AgentMon, copot autostart, hentikan daemon, cabut dari relay (data lokal ditawarkan)",
@@ -230,10 +230,18 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     let claudeDir: string | undefined;
     let dryRun = false;
     let noPair = false;
+    let setupRelay: string | undefined;
     for (let i = 0; i < rest.length; i++) {
       const arg = rest[i]!;
       if (arg === "--dry-run") dryRun = true;
       else if (arg === "--no-pair") noPair = true;
+      else if (arg === "--relay") {
+        setupRelay = rest[++i];
+        if (!setupRelay || setupRelay.startsWith("--")) {
+          deps.err("--relay butuh alamat relay, misalnya https://relay.contoh.com/relay");
+          return 2;
+        }
+      }
       else if (arg === "--claude-dir") {
         claudeDir = rest[++i];
         if (!claudeDir || claudeDir.startsWith("--")) {
@@ -259,6 +267,7 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
       port: setupPort,
       dryRun,
       noPair,
+      ...(setupRelay ? { relayUrl: setupRelay } : {}),
       ...(claudeDir ? { claudeDir } : {}),
       ...(deps.pair ? { pairOverrides: deps.pair } : {}),
     });

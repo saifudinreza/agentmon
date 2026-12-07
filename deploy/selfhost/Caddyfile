@@ -1,0 +1,18 @@
+{$SITE_ADDRESS} {
+	# Relay berada di bawah /relay (awalan dibuang), supaya tidak bertabrakan dengan halaman /pair milik PWA.
+	handle_path /relay/* {
+		reverse_proxy relay:8787
+	}
+
+	handle {
+		root * /srv
+		# Sama dengan packages/web/public/_headers (docs/security-e2e.md bagian 7).
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: wss:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+		}
+		try_files {path} /index.html
+		file_server
+	}
+}

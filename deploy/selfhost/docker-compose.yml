@@ -1,0 +1,59 @@
+# Relay + PostgreSQL + HTTPS (Caddy). Jalankan lewat ./deploy/selfhost/up.sh <domain>, yang mengisi .env di folder ini.
+name: agentmon
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agentmon
+      POSTGRES_DB: agentmon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?jalankan lewat up.sh}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "agentmon"]
+      interval: 3s
+      retries: 20
+
+  relay:
+    build:
+      context: ../..
+      dockerfile: deploy/selfhost/Dockerfile
+      target: relay
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: "8787"
+      # Hanya Caddy yang bisa mencapai relay (tidak ada port yang dibuka), jadi X-Forwarded-For darinya dipercaya.
+      TRUST_PROXY: "1"
+      DATABASE_URL: postgres://agentmon:${POSTGRES_PASSWORD}@db:5432/agentmon
+      PAIRING_ALLOWED_ORIGINS: https://${DOMAIN}
+      ADMIN_SECRET: ${ADMIN_SECRET:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: https://${DOMAIN}
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/selfhost/Dockerfile
+      target: web
+    restart: unless-stopped
+    depends_on:
+      - relay
+    environment:
+      SITE_ADDRESS: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db:
+  caddy-data:
+  caddy-config:

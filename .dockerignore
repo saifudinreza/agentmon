@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.log
+docs
+REVIEW.md
+penjelasan.md
+prompt*.txt

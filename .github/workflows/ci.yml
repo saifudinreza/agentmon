@@ -36,3 +36,18 @@ jobs:
       - run: pnpm check:size
       # Tidak boleh ada rahasia (kunci, token, alamat database berkata sandi) di berkas yang dilacak git.
       - run: pnpm check:secrets
+
+  # Relay yang dijalankan sendiri (docs/self-host.md): satu perintah di server bersih, lalu uji asap lewat HTTPS.
+  selfhost:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: ./deploy/selfhost/up.sh localhost
+      - run: ADMIN_SECRET="$(sed -n 's/^ADMIN_SECRET=//p' deploy/selfhost/.env)" node tools/selfhost-smoke.mjs https://localhost
+        env:
+          NODE_TLS_REJECT_UNAUTHORIZED: "0" # sertifikat lokal Caddy, hanya di uji ini
+      - if: failure()
+        run: docker compose -f deploy/selfhost/docker-compose.yml logs --tail 100
