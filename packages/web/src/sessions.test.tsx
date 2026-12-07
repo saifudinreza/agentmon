@@ -98,7 +98,7 @@ describe("beranda: laptop dan sesi", () => {
 
     const card = screen.getByRole("region", { name: "Laptop Kantor" });
     expect(within(card).getByText("Online")).toBeTruthy();
-    const links = within(card).getAllByRole("link");
+    const links = within(card).getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/s/")); // tautan sesi saja (bukan tautan aturan)
     expect(links).toHaveLength(2);
     expect(links[0]?.getAttribute("href")).toBe("/s/m1/sesi-a");
     expect(links[1]?.getAttribute("href")).toBe("/s/m1/sesi%2Fb%3Fx"); // id dengan karakter khusus di-encode
@@ -125,7 +125,7 @@ describe("beranda: laptop dan sesi", () => {
     renderApp();
     await sync();
     live(ev(0, { sessionId: "sesi-baru", ts: "2026-11-11T12:00:00.000Z" }));
-    const links = within(screen.getByRole("region", { name: "Laptop Kantor" })).getAllByRole("link");
+    const links = within(screen.getByRole("region", { name: "Laptop Kantor" })).getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/s/"));
     expect(links[0]?.getAttribute("href")).toBe("/s/m1/sesi-baru");
   });
 

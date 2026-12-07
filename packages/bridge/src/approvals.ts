@@ -218,6 +218,11 @@ export function createApprovalEngine(options: ApprovalEngineOptions = {}) {
   };
 
   return {
+    /** Kartu yang sudah selesai (paling lama sampai MAX_RESOLVED_KEPT, urutan selesai). Salinan; aman dibaca. */
+    listResolved(): ApprovalSnapshot[] {
+      return [...resolved.values()].map((entry) => structuredClone(entry));
+    },
+
     /**
      * Membuka satu kartu. Hook menunggu di `outcome`.
      * Bila mesin sudah ditutup (daemon berhenti), kartu langsung dibatalkan, jadi hook

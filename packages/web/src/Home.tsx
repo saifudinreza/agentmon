@@ -9,6 +9,7 @@ import { useI18n } from "./i18n/react";
 import { Onboarding } from "./onboarding/Onboarding";
 import { e2eStatus, getE2e } from "./e2e/runtime";
 import { PairScreen } from "./pairing/PairScreen";
+import { PolicyScreen } from "./policy/PolicyScreen";
 import { RollbackScreen } from "./rollback/RollbackScreen";
 import { setPendingLink } from "./pairing/pending";
 import { PasteLinkForm } from "./pairing/PasteLinkForm";
@@ -71,6 +72,9 @@ function RelaySection({ entry }: { entry: RelayEntry }) {
               <p className="text-sm text-muted">{state.machinesLoaded ? (machine.online ? t("machine.online") : t("machine.offline")) : ""}</p>
             </div>
             <p className="text-xs text-muted">{t("home.machine.via", { host })}</p>
+            <Link to={`/p/${encodeURIComponent(machine.id)}`} className="inline-flex min-h-11 items-center text-sm underline">
+              {t("policy.link")}
+            </Link>
             {e2eStatus(machine.id) === "no-keys" && (
               <p role="alert" className="mt-2 rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">
                 {t("home.machine.noKeys")}
@@ -182,6 +186,17 @@ function parseApprovalPath(path: string): { machineId: string; approvalId: strin
   }
 }
 
+// Alamat /p/<laptop> menjadi layar aturan otomatis.
+function parsePolicyPath(path: string): { machineId: string } | undefined {
+  const match = /^\/p\/([^/]+)$/.exec(path);
+  if (!match) return undefined;
+  try {
+    return { machineId: decodeURIComponent(match[1] as string) };
+  } catch {
+    return undefined;
+  }
+}
+
 // Alamat /r/<laptop>/<checkpoint> menjadi layar rollback.
 function parseRollbackPath(path: string): { machineId: string; checkpointId: string } | undefined {
   const match = /^\/r\/([^/]+)\/([^/]+)$/.exec(path);
@@ -208,6 +223,8 @@ export function Routes() {
   if (path === "/devices") return <DevicesScreen key="devices" focusHeading={focusHeading} />;
   const approval = parseApprovalPath(path);
   if (approval) return <ApprovalScreen key={`a/${approval.machineId}/${approval.approvalId}`} {...approval} focusHeading={focusHeading} />;
+  const policy = parsePolicyPath(path);
+  if (policy) return <PolicyScreen key={`p/${policy.machineId}`} {...policy} focusHeading={focusHeading} />;
   const rollback = parseRollbackPath(path);
   if (rollback) return <RollbackScreen key={`r/${rollback.machineId}/${rollback.checkpointId}`} {...rollback} focusHeading={focusHeading} />;
   const timeline = parseTimelinePath(path);

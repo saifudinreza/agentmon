@@ -73,7 +73,7 @@ async function main() {
     const policyLogger = createLogger(paths(agentmonHome()).log);
     const policy = createPolicyRuntime({ home: agentmonHome(), logger: policyLogger });
     // Melihat dan mengubah aturan dari HP (#038); perubahan hanya bila perintahnya bertanda tangan.
-    const policyRemote = createPolicyRemote({ home: agentmonHome(), log: (message) => policyLogger.info(message) });
+    const policyRemote = createPolicyRemote({ home: agentmonHome(), history: () => ref.daemon?.approvals.listResolved() ?? [], log: (message) => policyLogger.info(message) });
     // "Sesi ini sudah mengubah proyek": disimpan di disk supaya tahan restart daemon dan sesi yang dilanjutkan; rusak = semua sesi dianggap sudah mengubah.
     const sessionFlags = createFileSessionFlags({ file: join(agentmonHome(), "session-flags.json"), logger: policyLogger });
     // Diisi sesudah daemon dan relay siap: `POST /stop` (perintah uninstall) memakai penghentian rapi yang sama dengan Ctrl+C.

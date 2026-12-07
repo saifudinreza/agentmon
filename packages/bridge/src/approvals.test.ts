@@ -235,6 +235,19 @@ describe("keputusan yang tidak sah", () => {
   });
 });
 
+describe("listResolved (riwayat untuk saran aturan)", () => {
+  test("memuat kartu yang sudah selesai saja, sebagai salinan", () => {
+    const engine = createApprovalEngine();
+    const a = engine.request(NEW);
+    engine.request(NEW); // masih menunggu
+    engine.decide({ approvalId: a.approvalId, decision: "approve" });
+    const resolved = engine.listResolved();
+    expect(resolved.map((r) => r.status)).toEqual(["approved"]);
+    resolved[0]!.status = "denied"; // mengubah salinan tidak memengaruhi mesin
+    expect(engine.listResolved()[0]?.status).toBe("approved");
+  });
+});
+
 describe("beberapa permintaan bersamaan", () => {
   test("tidak saling tertukar: tiap hook menerima jawaban miliknya sendiri", async () => {
     const engine = createApprovalEngine();
