@@ -207,6 +207,20 @@ describe("review per bagian", () => {
     expect((screen.getByRole("button", { name: "Urungkan" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  test("urungkan setelah 'Ubah' membatalkan pilihan yang terakhir diputuskan, bukan bagian di sebelahnya", async () => {
+    await open(withDiff(diffOf(3)));
+    await startReview();
+    click("Terima");
+    click("Terima");
+    click("Terima");
+    click("Ubah pilihan bagian 3");
+    click("Tolak"); // bagian 3 diubah; bagian 2 tidak boleh ikut terhapus
+    click("Urungkan");
+    expect(screen.getByText(/Bagian 3 dari 3/)).toBeTruthy();
+    click("Terima");
+    await screen.findByText("3 diterima, 0 ditolak");
+  });
+
   test("dari ringkasan, satu pilihan bisa diubah lalu kembali ke ringkasan", async () => {
     await open(withDiff(diffOf(2)));
     await startReview();

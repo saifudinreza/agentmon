@@ -73,6 +73,8 @@ export function HunkReview({
   const total = hunks.length;
   const [choices, setChoices] = useState<Array<HunkDecision | undefined>>(() => hunks.map(() => undefined));
   const [index, setIndex] = useState(0);
+  // Urutan bagian yang diputuskan (terakhir di ujung): "Urungkan" membatalkan yang terakhir diputuskan, bukan sekadar bagian sebelumnya (beda setelah "Ubah").
+  const [trail, setTrail] = useState<number[]>([]);
   const [commenting, setCommenting] = useState(false);
   const [comment, setComment] = useState("");
   const [confirmingApprove, setConfirmingApprove] = useState(false);
@@ -89,6 +91,7 @@ export function HunkReview({
     const trimmed = note?.trim().slice(0, MAX_HUNK_COMMENT);
     const next = choices.map((c, i) => (i === index ? { hunkId: hunk.id, decision, ...(trimmed ? { comment: trimmed } : {}) } : c));
     setChoices(next);
+    setTrail((prev) => [...prev.filter((i) => i !== index), index]);
     // Lanjut ke bagian berikutnya yang belum diputuskan; bila semua sudah, ke ringkasan.
     const following = next.findIndex((c, i) => i > index && c === undefined);
     setIndex(following === -1 ? total : following);
@@ -99,9 +102,11 @@ export function HunkReview({
   };
   const askApprove = () => (needsConfirm ? setConfirmingApprove(true) : choose("approve"));
   const undo = () => {
-    if (index === 0) return;
-    setChoices((prev) => prev.map((c, i) => (i === index - 1 ? undefined : c)));
-    setIndex(index - 1);
+    const last = trail[trail.length - 1];
+    if (last === undefined) return;
+    setChoices((prev) => prev.map((c, i) => (i === last ? undefined : c)));
+    setTrail((prev) => prev.slice(0, -1));
+    setIndex(last);
     setCommenting(false);
     setConfirmingApprove(false);
   };
@@ -227,7 +232,7 @@ export function HunkReview({
                 <button type="button" onClick={() => setCommenting(true)} className="min-h-11 px-2 text-sm underline">
                   {t("hunk.comment.start")}
                 </button>
-                <button type="button" onClick={undo} disabled={index === 0} className="min-h-11 px-2 text-sm underline disabled:opacity-40">
+                <button type="button" onClick={undo} disabled={trail.length === 0} className="min-h-11 px-2 text-sm underline disabled:opacity-40">
                   {t("hunk.undo")}
                 </button>
               </div>
