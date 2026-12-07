@@ -90,10 +90,10 @@ async function readCurrent(path: string, maxBytes: number): Promise<Current> {
   }
 }
 
-type EditStep = { oldString: string; newString: string; replaceAll: boolean };
+export type EditStep = { oldString: string; newString: string; replaceAll: boolean };
 
 // Mengambil daftar penggantian dari input alat. undefined bila bentuknya tidak dikenali.
-function editsOf(toolName: string, input: Record<string, unknown>): EditStep[] | undefined {
+export function editsOf(toolName: string, input: Record<string, unknown>): EditStep[] | undefined {
   const one = (raw: unknown): EditStep | undefined => {
     if (typeof raw !== "object" || raw === null) return undefined;
     const e = raw as Record<string, unknown>;
@@ -128,7 +128,7 @@ type Applied = { ok: true; text: string } | { ok: false; change: Extract<FileCha
  * Aturannya meniru Edit di Claude Code: teks yang dicari harus ada, dan harus tunggal kecuali
  * replace_all menyala.
  */
-function applyEdits(text: string, steps: EditStep[], isNewFile: boolean): Applied {
+export function applyEdits(text: string, steps: EditStep[], isNewFile: boolean): Applied {
   let current = text;
   for (const [index, step] of steps.entries()) {
     const editIndex = steps.length > 1 ? index : undefined;
@@ -155,22 +155,27 @@ function applyEdits(text: string, steps: EditStep[], isNewFile: boolean): Applie
   return { ok: true, text: current };
 }
 
-const toLf = (text: string) => text.replace(/\r\n/g, "\n");
+export const toLf = (text: string) => text.replace(/\r\n/g, "\n");
+
+export type ProposedTexts =
+  | { ok: true; oldText: string; newText: string; isNew: boolean; filePath: string; sensitive: FileDiff["sensitive"] }
+  | { ok: false; diff: FileDiff | undefined };
 
 /**
- * Menghitung diff untuk satu aksi agent. Mengembalikan undefined bila aksinya bukan perubahan
- * berkas yang bisa dihitung (alatnya bukan Write/Edit/MultiEdit, atau inputnya tidak lengkap).
+ * Membaca isi berkas sekarang dan menghitung isi yang diusulkan agent (Write, Edit, MultiEdit). Dipakai untuk menghitung diff dan untuk
+ * menyusun ulang input saat pengguna menerima sebagian (partial.ts), supaya keduanya selalu memakai perhitungan yang SAMA.
+ * `ok: false` membawa hasil yang sudah jadi (biner, terlalu besar, tidak cocok) atau undefined bila aksinya tidak bisa dihitung.
  */
-export async function computeToolDiff(input: ToolDiffInput, options: ToolDiffOptions = {}): Promise<FileDiff | undefined> {
+export async function proposedTexts(input: ToolDiffInput, options: ToolDiffOptions = {}): Promise<ProposedTexts> {
   const { toolName, toolInput } = input;
-  if (!DIFFABLE_TOOLS.has(toolName)) return undefined;
+  if (!DIFFABLE_TOOLS.has(toolName)) return { ok: false, diff: undefined };
   const filePath = asText(toolInput.file_path);
-  if (!filePath) return undefined;
+  if (!filePath) return { ok: false, diff: undefined };
 
   const maxBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
   const resolved = resolve(input.cwd ?? process.cwd(), filePath);
   const sensitive = classifyPath(resolved, input.cwd !== undefined ? { projectRoot: input.cwd } : {});
-  const done = (change: FileChange): FileDiff => ({ path: filePath, toolName, sensitive, change });
+  const done = (change: FileChange): ProposedTexts => ({ ok: false, diff: { path: filePath, toolName, sensitive, change } });
 
   // --- Isi berkas sekarang ---
   const current = await readCurrent(resolved, maxBytes);
@@ -186,11 +191,11 @@ export async function computeToolDiff(input: ToolDiffInput, options: ToolDiffOpt
   let newText: string;
   if (toolName === "Write") {
     const content = asText(toolInput.content);
-    if (content === undefined) return undefined;
+    if (content === undefined) return { ok: false, diff: undefined };
     newText = content;
   } else {
     const steps = editsOf(toolName, toolInput);
-    if (!steps) return undefined;
+    if (!steps) return { ok: false, diff: undefined };
     // Edit pada berkas yang belum ada hanya sah bila ia membuat berkas (old_string kosong).
     if (isNew && !(steps.length === 1 && steps[0]?.oldString === "")) {
       return done({ type: "mismatch", reason: "file_missing", message: "Berkas yang mau diedit belum ada." });
@@ -200,8 +205,22 @@ export async function computeToolDiff(input: ToolDiffInput, options: ToolDiffOpt
     const applied = applyEdits(toLf(oldText), steps.map((s) => ({ ...s, oldString: toLf(s.oldString), newString: toLf(s.newString) })), isNew);
     if (!applied.ok) return done(applied.change);
     // Edit mempertahankan gaya akhir baris berkas yang ada.
-    newText = splitLines(oldText).eol === "crlf" ? applied.text.replace(/\n/g, "\r\n") : applied.text;
+    newText = splitLines(oldText).eol === "crlf" ? applied.text.replace(/\n/g, "\r\n"): applied.text;
   }
+  return { ok: true, oldText, newText, isNew, filePath, sensitive };
+}
+
+/**
+ * Menghitung diff untuk satu aksi agent. Mengembalikan undefined bila aksinya bukan perubahan
+ * berkas yang bisa dihitung (alatnya bukan Write/Edit/MultiEdit, atau inputnya tidak lengkap).
+ */
+export async function computeToolDiff(input: ToolDiffInput, options: ToolDiffOptions = {}): Promise<FileDiff | undefined> {
+  const { toolName } = input;
+  const maxBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
+  const texts = await proposedTexts(input, options);
+  if (!texts.ok) return texts.diff;
+  const { oldText, newText, isNew, filePath, sensitive } = texts;
+  const done = (change: FileChange): FileDiff => ({ path: filePath, toolName, sensitive, change });
 
   const newBytes = Buffer.byteLength(newText);
   if (newBytes > maxBytes) {

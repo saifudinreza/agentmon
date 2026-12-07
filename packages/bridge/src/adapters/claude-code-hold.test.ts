@@ -301,7 +301,7 @@ describe("kegagalan tidak pernah menjadi persetujuan", () => {
     expect(await response).toBeUndefined();
   });
 
-  test("terima sebagian belum didukung -> kembali ke alur normal, tidak diterapkan", async () => {
+  test("terima sebagian pada usulan tanpa hunk yang bisa dipilih -> kembali ke alur normal, tidak diterapkan", async () => {
     const s = setup();
     const response = s.handler(load("PreToolUse.Edit.json"), s.context);
     await s.waitPending();
@@ -312,7 +312,7 @@ describe("kegagalan tidak pernah menjadi persetujuan", () => {
       ],
     });
     expect(await response).toBeUndefined();
-    expect(s.logs.join("\n")).toContain("terima sebagian belum didukung");
+    expect(s.logs.join("\n")).toContain("terima sebagian tidak diterapkan (invalid_decisions): kembali ke alur izin normal");
   });
 
   test("mesin persetujuan yang error -> tanpa keputusan, dan dicatat", async () => {
