@@ -21,6 +21,7 @@ import {
   type DeviceMachine,
   type Envelope,
   type FinalApprovalStatus,
+  type HunkDecision,
   type PendingApproval,
   type SessionSummary,
 } from "@agentmon/shared";
@@ -45,7 +46,9 @@ export type DecisionPhase = "sending" | "sent" | "applied" | "conflict" | "expir
 export type DecisionFailure = "offline" | "laptop-offline" | "not-allowed" | "rate-limited" | "invalid" | "unconfirmed";
 export type DecisionState = {
   phase: DecisionPhase;
-  decision: "approve" | "deny";
+  decision: "approve" | "deny" | "partial";
+  /** Rincian per hunk untuk keputusan "partial" (dipakai lagi saat mengulang). */
+  hunks?: readonly HunkDecision[];
   commandId: string;
   status?: Resolution;
   reason?: DecisionFailure;
@@ -88,7 +91,7 @@ export type RelayStore = {
   /** Mengulang pemuatan sesi yang gagal. */
   retrySession(machineId: string, sessionId: string): void;
   /** Mengirim keputusan sebuah izin ke laptop. Hasilnya tampil di `decisions`. */
-  decide(machineId: string, approvalId: string, decision: "approve" | "deny", comment?: string): void;
+  decide(machineId: string, approvalId: string, decision: "approve" | "deny" | "partial", comment?: string, hunks?: readonly HunkDecision[]): void;
   /**
    * Mengirim perintah ke laptop dan menunggu balasannya (dicocokkan lewat nomor perintah). Nomor perintah diisi store.
    * Tidak pernah menolak (reject): kegagalan jaringan, laptop mati, ditolak relay, dan waktu habis menjadi `ok: false`.
@@ -123,7 +126,7 @@ const DEFAULT_CONFIRM_TIMEOUT_MS = 20_000;
 const ERROR_ATTRIBUTION_MS = 5000;
 
 // Status yang berarti keputusan setuju atau tolak berlaku persis seperti yang diminta.
-const EXPECTED_STATUS = { approve: "approved", deny: "denied" } as const;
+const EXPECTED_STATUS = { approve: "approved", deny: "denied", partial: "partially_approved" } as const;
 
 export const sessionKey = (machineId: string, sessionId: string) => `${machineId}/${sessionId}`;
 
@@ -411,26 +414,27 @@ export function createRelayStore(options: RelayStoreOptions): RelayStore {
       void catchUp(machineId, sessionId);
     },
     api,
-    decide(machineId, approvalId, decision, comment) {
+    decide(machineId, approvalId, decision, comment, hunks) {
       const key = approvalKey(machineId, approvalId);
       const commandId = newId();
       const trimmed = comment?.trim().slice(0, 2000);
-      set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { phase: "sending", decision, commandId } } }));
+      const kept = decision === "partial" && hunks ? { hunks } : {};
+      set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { phase: "sending", decision, ...kept, commandId } } }));
 
-      const plain = { type: APPROVAL_DECISION_COMMAND, commandId, approvalId, decision, ...(trimmed ? { comment: trimmed } : {}) };
+      const plain = { type: APPROVAL_DECISION_COMMAND, commandId, approvalId, decision, ...(trimmed ? { comment: trimmed } : {}), ...(decision === "partial" && hunks ? { hunks: hunks.map((h) => ({ hunkId: h.hunkId, decision: h.decision, ...(h.comment?.trim() ? { comment: h.comment.trim().slice(0, 500) } : {}) })) } : {}) };
       const wire = sealForMachine(machineId, plain);
       if (!wire) {
         // Laptop E2E tetapi tidak ada catatan izin ini di HP (belum pernah dilihat/diverifikasi): tidak boleh diputuskan.
-        set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { phase: "failed", decision, commandId, reason: "invalid" } } }));
+        set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { phase: "failed", decision, ...kept, commandId, reason: "invalid" } } }));
         return;
       }
       const sent = connection?.send({ kind: "command", machineId, body: wire });
       if (!sent) {
-        set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { phase: "failed", decision, commandId, reason: "offline" } } }));
+        set((s) => ({ ...s, decisions: { ...s.decisions, [key]: { phase: "failed", decision, ...kept, commandId, reason: "offline" } } }));
         return;
       }
       sentAtByCommand.set(commandId, Date.now());
-      set((s) => (s.decisions[key]?.commandId === commandId ? { ...s, decisions: { ...s.decisions, [key]: { phase: "sent", decision, commandId } } } : s));
+      set((s) => (s.decisions[key]?.commandId === commandId ? { ...s, decisions: { ...s.decisions, [key]: { phase: "sent", decision, ...kept, commandId } } } : s));
 
       // Tanpa balasan dalam batas waktu: jangan menggantung selamanya.
       const timer = setTimeout(() => {

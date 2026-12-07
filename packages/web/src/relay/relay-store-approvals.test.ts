@@ -183,6 +183,31 @@ describe("mengirim keputusan", () => {
     expect(t.sent[2]?.body).not.toHaveProperty("comment");
   });
 
+  test("sebagian: perintah membawa pilihan per hunk (komentar dipangkas, kosong tidak dikirim) dan pilihan tersimpan untuk coba lagi", async () => {
+    const t = setup();
+    await t.ready();
+    t.store.decide("m1", "a1", "partial", undefined, [
+      { hunkId: "h1", decision: "approve" },
+      { hunkId: "h2", decision: "reject", comment: "  tidak perlu  " },
+      { hunkId: "h3", decision: "reject", comment: "   " },
+    ]);
+    expect(t.sent[0]?.body).toEqual({
+      type: "approval.decision",
+      commandId: COMMAND_ID,
+      approvalId: "a1",
+      decision: "partial",
+      hunks: [{ hunkId: "h1", decision: "approve" }, { hunkId: "h2", decision: "reject", comment: "tidak perlu" }, { hunkId: "h3", decision: "reject" }],
+    });
+    expect(t.decision()).toMatchObject({ phase: "sent", decision: "partial", hunks: expect.any(Array) });
+  });
+
+  test("sebagian saat tidak tersambung: gagal 'offline' tetapi pilihan per hunk tidak hilang", async () => {
+    const t = setup(fakeRelay(), () => false);
+    await t.ready();
+    t.store.decide("m1", "a1", "partial", undefined, [{ hunkId: "h1", decision: "approve" }, { hunkId: "h2", decision: "reject" }]);
+    expect(t.decision()).toMatchObject({ phase: "failed", reason: "offline", hunks: [{ hunkId: "h1" }, { hunkId: "h2" }] });
+  });
+
   test("tidak tersambung: langsung gagal 'offline', tanpa menggantung", async () => {
     const t = setup(fakeRelay(), () => false);
     await t.ready();
