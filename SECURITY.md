@@ -1,0 +1,24 @@
+# Kebijakan keamanan
+
+## Melaporkan celah
+
+Laporkan celah keamanan **secara privat**, bukan lewat issue publik: gunakan fitur "Report a vulnerability" (Security advisories) di repositori GitHub ini. Sertakan langkah mengulang dan dampaknya. Ini proyek beta; belum ada jaminan waktu respons.
+
+## Model ancaman (ringkas)
+
+Yang dijaga:
+- **Relay tidak dipercaya.** Event, keputusan, dan perintah dari HP dienkripsi dan ditandatangani ujung ke ujung; relay hanya melihat metadata ([docs/security-e2e.md](docs/security-e2e.md)). Perintah yang mengubah aturan otomatis hanya diterima bila bertanda tangan.
+- **Gagal berarti tidak meloloskan.** Waktu habis, dijeda, atau galat tidak pernah menjadi izin; Claude Code kembali bertanya di terminal.
+- **Isi diff dan keluaran AI tidak dipercaya.** Ringkasan AI tidak pernah memengaruhi level risiko atau policy ([docs/ai-summary.md](docs/ai-summary.md)).
+- **Rahasia tidak masuk log.** Isi perintah, komentar, dan token tidak dicatat.
+
+## Batas yang diketahui (bukan celah baru)
+
+- Token hook berada di pengaturan Claude Code sehingga dapat dibaca agent yang diawasi; agent berniat jahat bisa mencoba memanggil API lokal daemon ([docs/setup.md](docs/setup.md)).
+- Penilai risiko berbasis aturan dapat dikelabui oleh perintah yang disamarkan dengan cara yang belum dikenal ([docs/risk-levels.md](docs/risk-levels.md)).
+- Rollback tidak mencakup berkas yang diabaikan git atau efek di luar repo.
+- Belum ada audit keamanan independen.
+
+## Versi yang didukung
+
+Hanya cabang `main` (beta).
