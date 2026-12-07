@@ -467,7 +467,7 @@ describe("startRetention (penghapusan berkala)", () => {
     } finally {
       job.stop();
     }
-    expect(logs.join("\n")).toContain("retensi gagal: database putus");
+    expect(logs.join("\n")).toContain("retensi gagal: Error");
   });
 
   test("masa simpan bawaan 30 hari, dan bisa diatur", async () => {

@@ -151,6 +151,22 @@ Relay sekarang **membaca payload** di dua tempat, dan keduanya tidak boleh lagi:
 
 **Keputusan pemilik produk (dipilih): level risiko TIDAK ikut di notifikasi push.** Notifikasi izin hanya berbunyi "Izin dibutuhkan" (dan jumlahnya). Level dan alasannya baru terlihat setelah aplikasi dibuka dan payload didekripsi di HP. Alasannya: level adalah informasi tentang isi pekerjaan, dan membocorkannya ke relay melemahkan janji E2E (relay jadi tahu "ada izin berbahaya jam sekian"). Konsekuensi: kolom `risk` di isi push (issue #031, PR #74) dan pengiriman level oleh `notifier.ts` **dihapus saat E2E diterapkan (#033/#035)**; sampai itu, relay milik sendiri masih boleh memakainya. Penyaring kebijakan di notifier (#037) juga tidak boleh lagi bergantung pada level.
 
+### Audit data relay (#035)
+Hasil audit tabel, log, dan notifikasi di `packages/server`. Yang tersisa dan alasannya:
+
+| Tempat | Isi | Plaintext? |
+|---|---|---|
+| `events.payload` | Teks JSON payload tersegel (`SealedPayloadSchema`: `kid`, nonce, ciphertext, tanda tangan) untuk laptop yang sudah E2E. Event polos hanya ada dari laptop yang belum pernah memasangkan HP berkunci (bagian 8 butir 3) dan terhapus oleh retensi 30 hari | Tidak untuk laptop E2E |
+| `events` kolom amplop (`id`, `session_id`, `seq`, `ts`, `agent`, `type`, `approval_id`, `expires_at`) | Metadata bagian 5 | Ya, sesuai bagian 5 |
+| `machines.name`, `devices.name`, `device_e2e.device_name` | Nama yang dipilih pengguna untuk laptop dan HP | Ya. Diperlukan untuk daftar perangkat; jangan memakai nama yang sensitif |
+| `machines.token_hash`, `devices.token_hash`, `pairing_codes.code_hash`, `pairings.code_hash` | Hash SHA-256; token dan kode asli tidak pernah disimpan (dijaga CHECK di skema) | Tidak |
+| `device_e2e`, `e2e_messages` | Kunci publik, bukti pairing, dan pesan bertanda tangan laptop | Hanya kunci publik dan data bertanda tangan; tidak rahasia |
+| `push_subscriptions` | `endpoint`, `p256dh`, `auth` milik layanan push, dan dua saklar notifikasi | Ya; diperlukan untuk mengirim push. Dihapus saat HP dicabut atau langganan mati |
+| Isi push | Hanya jenis, `machineId`, `sessionId`, jumlah, dan `approvalId` tunggal. Tidak ada level risiko, perintah, atau nama berkas | Generik |
+| Log relay | Kejadian umum (peran, kode penolakan, jumlah). Catatan galat memakai `describeError` (nama dan kode saja) | Tidak |
+
+Temuan audit yang diperbaiki: pesan galat Drizzle berbentuk `Failed query: <SQL> params: <nilai>`, sehingga catatan `error.message` pada penyimpanan event yang gagal akan menulis isi event, hash token, atau kunci langganan push ke log. Semua catatan galat relay kini lewat `describeError` (`packages/server/src/logger.ts`), yang hanya mengeluarkan nama galat dan kode pendek; test menjaganya (`logger.test.ts`, `hub.test.ts`).
+
 ## 6. Riwayat dan perangkat baru
 - **HP baru hanya membaca event sejak ia dipasangkan** (ia hanya menerima kunci data `kid` saat ini). Alasan: HP yang baru dipasang adalah titik paling rawan (QR bocor), jadi ia tidak otomatis mewarisi seluruh sejarah.
 - **Opsi `pair --share-history`** (dipilih pengguna di laptop): laptop ikut membungkus kunci data lama untuk HP baru.
