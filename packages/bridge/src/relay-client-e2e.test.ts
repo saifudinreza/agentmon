@@ -165,13 +165,14 @@ describe("klien relay + E2E aktif", () => {
     const sealed = h.phoneCommand({ type: "approval.decision", commandId: "c-replay", approvalId: "a1", decision: "allow", sessionId: "sesi-1", eventId: event.id, h: hash });
     h.sendCommand(sealed);
     await vi.waitFor(() => expect(h.decisions).toHaveLength(1));
-    const repliesSebelum = h.received.filter((f) => f.kind === "reply").length; // 1 dari perintah pertama
+    // Balasan perintah pertama ditunggu dulu: ia bisa tiba sesudah keputusannya tercatat (race yang pernah gagal di CI Windows).
+    await vi.waitFor(() => expect(h.received.filter((f) => f.kind === "reply")).toHaveLength(1));
     h.sendCommand(sealed); // diputar ulang
     // Penanda: perintah sah berikutnya diproses berurutan sesudah replay, jadi saat ia selesai, replay pasti sudah ditangani (tanpa tunggu tetap).
     h.sendCommand(h.phoneCommand({ type: "approval.decision", commandId: "c-penanda", approvalId: "a1", decision: "allow", sessionId: "sesi-1", eventId: event.id, h: hash }));
     await vi.waitFor(() => expect(h.decisions).toHaveLength(2));
     expect(h.decisions).toHaveLength(2); // hanya perintah pertama dan penanda; replay tidak ditambah
-    expect(h.received.filter((f) => f.kind === "reply")).toHaveLength(repliesSebelum + 1); // hanya balasan penanda; replay gagal autentikasi: tanpa balasan
+    await vi.waitFor(() => expect(h.received.filter((f) => f.kind === "reply")).toHaveLength(2)); // pertama dan penanda; replay gagal autentikasi: tanpa balasan
   });
 
   // --- #038: perintah pengubah aturan hanya bertanda tangan bila E2E aktif ---
