@@ -116,6 +116,8 @@ export type RelayStoreOptions = {
    * lebih dulu, dan semua perintah ke laptop E2E ditutup dan ditandatangani. Laptop yang tidak dipasangkan secara E2E lewat apa adanya.
    */
   e2e?: E2eGate;
+  /** Dipanggil saat relay menyatakan HP ini dicabut (mis. untuk membuang salinan offline). */
+  onRevoked?: () => void;
   /** Hanya untuk test: pengganti pembuat koneksi WebSocket. */
   connect?: (options: DeviceConnectionOptions) => DeviceConnection;
   watchPage?: boolean;
@@ -246,6 +248,7 @@ export function createRelayStore(options: RelayStoreOptions): RelayStore {
 
   const revoke = () => {
     connection?.close();
+    options.onRevoked?.();
     set((s) => ({ ...s, status: "revoked" }));
   };
 
@@ -435,6 +438,7 @@ export function createRelayStore(options: RelayStoreOptions): RelayStore {
       onEvent: handleEvent,
       onStatus: (status) => {
         set((s) => (s.status === "revoked" ? s : { ...s, status }));
+        if (status === "revoked") options.onRevoked?.();
         // Dibuka saat offline: onReady tidak akan terjadi, jadi muat dari salinan yang tersimpan.
         if (status === "offline" && !state.machinesLoaded) void refresh();
       },

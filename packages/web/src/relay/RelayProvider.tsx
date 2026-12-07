@@ -10,7 +10,7 @@ import { syncRotationKeys } from "../e2e/keys-sync";
 import { getE2e, setE2eMarkers } from "../e2e/runtime";
 import { PAIRINGS_CHANGED_EVENT, PAIRINGS_STORAGE_KEY, e2eMachineIds, loadPairings, type StoredPairing } from "../pairing/storage";
 import { createRelayApi } from "./api";
-import { offlineApi } from "./offline-cache";
+import { clearOfflineCache, offlineApi } from "./offline-cache";
 import { createRelayStore, type RelayState, type RelayStore } from "./relay-store";
 
 export type RelayEntry = { pairing: StoredPairing; store: RelayStore };
@@ -25,6 +25,7 @@ const defaultFactory: RelayStoreFactory = (pairing) => {
     token: pairing.deviceToken,
     api: offlineApi(createRelayApi({ relayUrl: pairing.relayUrl, token: pairing.deviceToken }), window.localStorage, pairing.relayUrl),
     ...(e2e ? { e2e: e2e.gate } : {}),
+    onRevoked: () => clearOfflineCache(window.localStorage, pairing.relayUrl),
   });
 };
 

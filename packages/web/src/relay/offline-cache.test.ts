@@ -25,7 +25,7 @@ function switchable(events = [ev(1), ev(2)]) {
   const answer = <T>(value: T) => (state.fail ? Promise.reject(state.fail) : Promise.resolve(value));
   const api: RelayApi = {
     ...fakeRelay().api,
-    machines: () => answer([{ id: "m1", name: "Laptop" }] as never),
+    machines: () => answer([{ id: "m1", name: "Laptop", online: true }]),
     eventsAfter: async (_m, _s, after, onPage) => {
       const page = await answer(events.filter((e) => e.seq > after));
       onPage?.(page);
@@ -42,10 +42,12 @@ describe("riwayat saat offline", () => {
     await api.machines();
     await api.eventsAfter("m1", "s1", -1);
     t.state.fail = new RelayApiError("unreachable");
-    expect(await api.machines()).toHaveLength(1);
+    expect(await api.machines()).toMatchObject([{ id: "m1", online: false }]);
     const pages: number[] = [];
-    expect((await api.eventsAfter("m1", "s1", 1, (p) => pages.push(p.length))).map((e) => e.seq)).toEqual([2]);
-    expect(pages).toEqual([1]);
+    expect((await api.eventsAfter("m1", "s1", -1, (p) => pages.push(p.length))).map((e) => e.seq)).toEqual([1, 2]);
+    expect(pages).toEqual([2]);
+    // Penambalan yang gagal tidak boleh tampak berhasil.
+    await expect(api.eventsAfter("m1", "s1", 2)).rejects.toThrow("unreachable");
   });
 
   test("tanpa salinan, atau galat lain, tetap galat", async () => {

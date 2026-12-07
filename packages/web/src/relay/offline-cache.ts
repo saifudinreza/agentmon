@@ -51,7 +51,7 @@ export function offlineApi(api: RelayApi, storage: Store, relayUrl: string): Rel
   const guard = (error: unknown) => {
     if (error instanceof RelayApiError && error.kind === "unauthorized") clearOfflineCache(storage, relayUrl);
   };
-  const cached = async <T>(name: string, load: () => Promise<T>): Promise<T> => {
+  const cached = async <T>(name: string, load: () => Promise<T>, stale: (saved: T) => T = (saved) => saved): Promise<T> => {
     try {
       const value = await load();
       write(name, value);
@@ -60,7 +60,7 @@ export function offlineApi(api: RelayApi, storage: Store, relayUrl: string): Rel
       guard(error);
       const saved = unavailable(error) ? read<T>(name) : undefined;
       if (saved === undefined) throw error;
-      return saved;
+      return stale(saved);
     }
   };
 
@@ -77,7 +77,8 @@ export function offlineApi(api: RelayApi, storage: Store, relayUrl: string): Rel
 
   return {
     ...api,
-    machines: () => cached("machines", () => api.machines()),
+    // Dari salinan, tidak ada laptop yang bisa disebut online.
+    machines: () => cached("machines", () => api.machines(), (saved) => saved.map((m) => ({ ...m, online: false }))),
     sessions: (machineId) => cached(`sessions:${machineId}`, () => api.sessions(machineId)),
     async eventsAfter(machineId, sessionId, afterSeq, onPage) {
       const name = `events:${machineId}/${sessionId}`;
@@ -94,12 +95,11 @@ export function offlineApi(api: RelayApi, storage: Store, relayUrl: string): Rel
         return events;
       } catch (error) {
         guard(error);
-        // Gagal di tengah jalan tidak diganti salinan: layar harus tahu pemuatannya belum lengkap.
-        const saved = !received && unavailable(error) ? read<Envelope[]>(name) : undefined;
+        // Hanya untuk pemuatan pertama. Penambalan atau pemuatan yang gagal di tengah jalan tetap galat: layar harus tahu belum lengkap.
+        const saved = afterSeq < 0 && !received && unavailable(error) ? read<Envelope[]>(name) : undefined;
         if (saved === undefined) throw error;
-        const events = saved.filter((e) => e.seq > afterSeq);
-        if (events.length > 0) onPage?.(events);
-        return events;
+        if (saved.length > 0) onPage?.(saved);
+        return saved;
       }
     },
   };
