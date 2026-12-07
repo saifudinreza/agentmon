@@ -57,3 +57,9 @@ Hook keluar kode 0 tanpa keluaran (atau tidak ada yang menjawab karena hook dile
 4. `updatedInput` pada `apply_patch` dan `additionalContext`: apakah agent diberi tahu.
 5. `Stop` + `block`: apakah menjadi prompt lanjutan dan `stop_hook_active` pada panggilan kedua.
 6. Ubah isi hook: konfirmasi perlu trust ulang, dan ukur latensi hook `command`.
+
+## Adapter (issue 049)
+
+`packages/bridge/src/adapters/codex.ts`: pemetaan event (memakai ulang pemetaan Claude Code dengan agent `codex`), `codexHoldCandidate`, `toCodexDecision` (**tidak pernah `ask`**; terima sebagian belum terbukti untuk `apply_patch`, jadi kembali ke alur normal), `parseApplyPatch`, `assessCodexRisk` (tertinggi dari semua jalur patch; menghapus berkas = tinggi; patch tak terbaca tidak pernah rendah), dan `codexPatchDiffs` (diff nyata dari isi berkas sekarang, `mismatch` bila potongan tidak cocok). Satu perubahan kecil di inti: `mapClaudeCodeHook` dan `buildClaudeEvent` menerima parameter `agent` (bawaan `claude-code`).
+
+**Belum ada:** rute hook Codex di daemon, program hook `command` yang meneruskan ke daemon, `setup` untuk Codex (issue 050), penyembunyian fitur yang tidak didukung di UI, dan satu pun uji dengan Codex nyata. Tes memakai fixture yang ditulis dari dokumentasi.
