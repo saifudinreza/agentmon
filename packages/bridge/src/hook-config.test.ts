@@ -8,6 +8,7 @@ import {
   buildClaudeHookSettings,
   DEFAULT_HOOK_TIMEOUT_SECONDS,
   DEFAULT_OBSERVE_TIMEOUT_SECONDS,
+  DEFAULT_STOP_TIMEOUT_SECONDS,
   HOOK_EVENTS,
 } from "./hook-config";
 
@@ -26,7 +27,7 @@ describe("buildClaudeHookSettings", () => {
   });
 
   test("setiap hook bertipe http ke 127.0.0.1 dengan token dan batas waktu", () => {
-    const { hooks } = buildClaudeHookSettings({ token: TOKEN, port: 51234, timeoutSeconds: 30, observeTimeoutSeconds: 5 });
+    const { hooks } = buildClaudeHookSettings({ token: TOKEN, port: 51234, timeoutSeconds: 30, observeTimeoutSeconds: 5, stopTimeoutSeconds: 40 });
     for (const event of HOOK_EVENTS) {
       expect(hooks[event]).toEqual([
         {
@@ -35,7 +36,7 @@ describe("buildClaudeHookSettings", () => {
               type: "http",
               url: "http://127.0.0.1:51234/hook",
               headers: { Authorization: `Bearer ${TOKEN}` },
-              timeout: event === "PreToolUse" || event === "PermissionRequest" ? 30 : 5,
+              timeout: event === "PreToolUse" || event === "PermissionRequest" ? 30 : event === "Stop" ? 40 : 5,
             },
           ],
         },
@@ -48,10 +49,17 @@ describe("buildClaudeHookSettings", () => {
     const timeoutOf = (event: (typeof HOOK_EVENTS)[number]) => hooks[event][0]?.hooks[0]?.timeout;
     expect(timeoutOf("PreToolUse")).toBe(DEFAULT_HOOK_TIMEOUT_SECONDS);
     expect(timeoutOf("PermissionRequest")).toBe(DEFAULT_HOOK_TIMEOUT_SECONDS);
-    for (const event of ["PostToolUse", "Notification", "Stop", "SessionEnd"] as const) {
+    for (const event of ["PostToolUse", "Notification", "SessionEnd"] as const) {
       expect(timeoutOf(event)).toBe(DEFAULT_OBSERVE_TIMEOUT_SECONDS);
     }
     expect(DEFAULT_OBSERVE_TIMEOUT_SECONDS).toBeLessThan(DEFAULT_HOOK_TIMEOUT_SECONDS);
+  });
+
+  test("Stop menunggu umpan balik dari HP: batasnya lebih panjang dari pengamatan biasa tetapi jauh di bawah event keputusan, dan melebihi jendela tunggu terpanjang (40 detik)", () => {
+    const timeout = buildClaudeHookSettings({ token: TOKEN }).hooks.Stop[0]?.hooks[0]?.timeout;
+    expect(timeout).toBe(DEFAULT_STOP_TIMEOUT_SECONDS);
+    expect(DEFAULT_STOP_TIMEOUT_SECONDS).toBeGreaterThan(40);
+    expect(DEFAULT_STOP_TIMEOUT_SECONDS).toBeLessThan(DEFAULT_HOOK_TIMEOUT_SECONDS);
   });
 
   test("memakai port dan batas waktu bawaan bila tidak diisi", () => {
