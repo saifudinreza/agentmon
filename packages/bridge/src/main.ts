@@ -13,6 +13,7 @@ import { loadSodium } from "@agentmon/shared/crypto";
 import { createDaemonE2e } from "./e2e-daemon";
 import { createRelayClient, type RelayClient } from "./relay-client";
 import { resolveRelayConfig, type ResolvedRelayConfig } from "./relay-config";
+import { createPolicyRemote } from "./policy/remote";
 import { createPolicyRuntime } from "./policy/runtime";
 import { createFileSessionFlags } from "./policy/session-flags";
 import { createTimeline } from "./timeline";
@@ -71,6 +72,8 @@ async function main() {
     // Aturan otomatis (policy) milik pengguna: ~/.agentmon/policy.json. Tanpa berkas itu tidak ada aksi yang diputuskan otomatis.
     const policyLogger = createLogger(paths(agentmonHome()).log);
     const policy = createPolicyRuntime({ home: agentmonHome(), logger: policyLogger });
+    // Melihat dan mengubah aturan dari HP (#038); perubahan hanya bila perintahnya bertanda tangan.
+    const policyRemote = createPolicyRemote({ home: agentmonHome(), log: (message) => policyLogger.info(message) });
     // "Sesi ini sudah mengubah proyek": disimpan di disk supaya tahan restart daemon dan sesi yang dilanjutkan; rusak = semua sesi dianggap sudah mengubah.
     const sessionFlags = createFileSessionFlags({ file: join(agentmonHome(), "session-flags.json"), logger: policyLogger });
     // Diisi sesudah daemon dan relay siap: `POST /stop` (perintah uninstall) memakai penghentian rapi yang sama dengan Ctrl+C.
@@ -135,8 +138,8 @@ async function main() {
           e2e,
           // Keputusan dari HP diserahkan ke approval engine yang sama dengan perintah `approve` dan `deny`.
           decide: (input) => daemon.approvals.decide(input),
-          // Perintah lain dari HP (rollback) ditangani rollback; tanpa checkpoint, perintahnya diabaikan.
-          ...(rollback ? { onCommand: (body: Record<string, unknown>) => rollback.handle(body) } : {}),
+          // Perintah lain dari HP: aturan policy (#038) dan rollback; tanpa checkpoint, perintah rollback diabaikan.
+          onCommand: async (body: Record<string, unknown>, _deviceId: string, meta: { signed: boolean }) => (await policyRemote.handle(body, meta)) ?? (rollback ? await rollback.handle(body) : undefined),
           logger: createLogger(paths(daemon.home).log),
           // Sambungan tanpa enkripsi ke host selain komputer ini ditolak kecuali dinyalakan dengan sadar.
           allowInsecure: process.env.AGENTMON_RELAY_INSECURE === "1",

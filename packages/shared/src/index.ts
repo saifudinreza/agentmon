@@ -18,6 +18,7 @@ export * from "./diff"; // bentuk perubahan sebuah berkas (diff, hunk)
 export * from "./events"; // amplop dan jenis event
 export * from "./pairing"; // bentuk data dan alamat QR untuk pairing
 export * from "./policy"; // bentuk berkas aturan policy
+export * from "./policy-remote"; // perintah dan balasan melihat dan mengubah aturan dari HP
 export * from "./parse"; // parseEvent() dan hasilnya
 export * from "./pending"; // antrean izin yang menunggu, dihitung dari riwayat event
 export * from "./push"; // langganan dan isi notifikasi Web Push
