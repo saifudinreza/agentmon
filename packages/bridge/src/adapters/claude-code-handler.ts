@@ -151,6 +151,8 @@ export type ClaudeCodeHandlerOptions = {
   isInternalSession?: (sessionId: string) => boolean;
   /** Dipanggil setelah rekap giliran dikirim (mis. untuk ringkasan AI di latar belakang). Tidak ditunggu, dan galatnya tidak pernah sampai ke agent. */
   onTurnRecap?: (turn: { turnId: string; sessionId: string }) => void;
+  /** Izin berisi perubahan berkas baru saja diminta (#056). Tidak ditunggu; `settled` selesai saat izinnya selesai. */
+  onApprovalDiff?: (approval: { approvalId: string; sessionId: string; diff: FileDiff; expiresAt: string; settled: Promise<unknown> }) => void;
   registerEmitter?: (emit: (type: EventType, payload: Record<string, unknown>, sessionId: string) => void) => void;
 };
 
@@ -545,6 +547,14 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
       hold.sessionId,
       context,
     );
+
+    if (diff !== undefined) {
+      try {
+        options.onApprovalDiff?.({ approvalId: ticket.approvalId, sessionId: hold.sessionId, diff, expiresAt: ticket.expiresAt, settled: ticket.outcome });
+      } catch {
+        // pengamat tidak boleh mengganggu keputusan
+      }
+    }
 
     // MENUNGGU. Janji ini dijamin selesai (keputusan, waktu habis, atau dibatalkan) dan tidak
     // pernah gagal; server tetap melayani hook lain selama kita menunggu di sini.

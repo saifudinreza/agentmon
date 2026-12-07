@@ -31,6 +31,7 @@ import { countPairedDevices, runListDevices, runPair, runRevokeDevice, type Pair
 import { defaultE2ePairOptions } from "./pairing-e2e";
 import { autostartStatus, installAutostart, removeAutostart, reportAutostart, type AutostartOptions, type AutostartStatus } from "./autostart";
 import { loadAiSummaryConfig, QUOTA_NOTICE, setAiSummaryEnabled } from "./ai-summary/config";
+import { loadSecondOpinionConfig, OPINION_NOTICE, SAFE_MODEL, setSecondOpinion } from "./second-opinion/config";
 import { runPolicy } from "./policy/cli";
 import { runRegister } from "./register";
 import { runTelegram } from "./telegram/cli";
@@ -114,6 +115,7 @@ const USAGE = [
   "                            nyalakan daemon otomatis saat masuk ke laptop (tanpa hak admin) dan nyalakan lagi bila mati",
   "  policy test|preset        uji aturan otomatis tanpa menjalankan perintah (lihat docs/policy.md)",
   "  ai-summary status | on --yes | off",
+  "  second-opinion status | on --yes [--model <nama>] | off",
   "                            ringkasan giliran buatan AI (opt-in, memakai kuota agent Anda; bawaan mati)",
   "  telegram setup --yes | status | off",
   "                            approval lewat Telegram untuk risiko rendah dan sedang (opt-in; baca docs/telegram.md)",
@@ -123,7 +125,7 @@ const USAGE = [
 /** Menjalankan satu perintah. Mengembalikan kode keluar (0 = berhasil). */
 export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
   const [command, ...rest] = argv;
-  if (!command || !["status", "pause", "resume", "approve", "deny", "ui", "pair", "devices", "revoke", "register", "policy", "setup", "autostart", "uninstall", "ai-summary", "telegram"].includes(command)) {
+  if (!command || !["status", "pause", "resume", "approve", "deny", "ui", "pair", "devices", "revoke", "register", "policy", "setup", "autostart", "uninstall", "ai-summary", "second-opinion", "telegram"].includes(command)) {
     deps.err(USAGE);
     return command ? 2 : 0;
   }
@@ -161,6 +163,44 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     }
     setAiSummaryEnabled(home, true);
     deps.out(`${QUOTA_NOTICE}\n\nRingkasan AI dinyalakan.`);
+    return 0;
+  }
+
+  // `second-opinion` (#056): sama seperti `ai-summary`, hanya menulis berkas pengaturan.
+  if (command === "second-opinion") {
+    const [action, ...flags] = rest;
+    const usage = "Pemakaian: second-opinion status | second-opinion on --yes [--model <nama>] | second-opinion off";
+    let yes = false;
+    let model: string | undefined;
+    for (let i = 0; i < flags.length; i++) {
+      if (flags[i] === "--yes" && action === "on") yes = true;
+      else if (flags[i] === "--model" && action === "on" && SAFE_MODEL.test(flags[i + 1] ?? "")) model = flags[++i];
+      else {
+        deps.err(usage);
+        return 2;
+      }
+    }
+    if (action === "status") {
+      const config = loadSecondOpinionConfig(home);
+      deps.out(config.enabled ? `Pendapat kedua: MENYALA (model ${config.model}, batas ${config.timeoutSeconds} detik)` : "Pendapat kedua: mati (bawaan)");
+      return 0;
+    }
+    if (action === "off") {
+      setSecondOpinion(home, { enabled: false });
+      deps.out("Pendapat kedua dimatikan. Tidak ada panggilan baru; yang sedang berjalan dihentikan.");
+      return 0;
+    }
+    if (action !== "on") {
+      deps.err(usage);
+      return 2;
+    }
+    if (!yes) {
+      deps.out(OPINION_NOTICE);
+      deps.err("Belum dinyalakan. Setuju? Jalankan: second-opinion on --yes");
+      return 1;
+    }
+    setSecondOpinion(home, { enabled: true, ...(model ? { model } : {}) });
+    deps.out(`${OPINION_NOTICE}\n\nPendapat kedua dinyalakan.`);
     return 0;
   }
 

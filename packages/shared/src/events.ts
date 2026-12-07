@@ -155,6 +155,21 @@ export const eventPayloads = {
     summary: AiSummarySchema.shape.summary,
     groups: AiSummarySchema.shape.groups,
   }),
+  // Pendapat kedua atas sebuah usulan perubahan (opt-in, #056). SENGAJA tanpa kolom vonis atau risiko: ini bahan baca, bukan keputusan.
+  "approval.opinion": z.object({
+    approvalId: nonEmpty,
+    generatedBy: z.literal("ai"),
+    status: z.enum(["ok", "failed", "timed_out", "cancelled"]),
+    model: z.string().max(80),
+    durationMs: z.int().nonnegative(),
+    opinion: z.string().max(800).optional(), // hanya bila status ok
+    concerns: z.array(z.string().max(200)).max(5).optional(),
+    partial: z.boolean().optional(), // ada baris yang dipotong sebelum dikirim ke agent kedua
+    // Pemakaian yang dilaporkan agent; tidak ada bila prosesnya dihentikan sebelum menjawab.
+    costUsd: z.number().nonnegative().optional(),
+    inputTokens: z.int().nonnegative().optional(),
+    outputTokens: z.int().nonnegative().optional(),
+  }),
   // Titik simpan (checkpoint) dibuat sebelum agent mengubah file.
   "checkpoint.created": z.object({
     checkpointId: nonEmpty,
@@ -242,6 +257,7 @@ export const EventSchema = z.discriminatedUnion("type", [
   event("agent.stopped"),
   event("turn.review_requested"),
   event("turn.ai_summary"),
+  event("approval.opinion"),
   event("checkpoint.created"),
   event("checkpoint.restored"),
   event("session.recap"),

@@ -20,6 +20,7 @@ import { cleanLine } from "../timeline/describe";
 import { LazyDiffViewer } from "../diff/LazyDiffViewer";
 import { DiffSummaryView } from "./DiffSummaryView";
 import { HunkReview } from "./HunkReview";
+import { SecondOpinion } from "./SecondOpinion";
 import { RiskBadge, markDanger } from "./risk";
 import { describeInput, formatDiff } from "./format";
 import { approvalKey, formatRemaining, isExpired, remainingMs, type Resolution } from "./model";
@@ -293,6 +294,8 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
         </Section>
       )}
       <Section title={t("approval.diff")}>{approval.diff ? <DiffSection diff={approval.diff} /> : <p className="text-sm text-muted">{t("approval.diff.none")}</p>}</Section>
+
+      {approval.diff && <SecondOpinion entry={entry} machineId={machineId} sessionId={approval.sessionId} approvalId={approvalId} />}
 
       {canReviewByPart && approval.diff && (
         hunkMode ? (

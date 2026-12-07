@@ -22,8 +22,8 @@ export const DISABLED: AiSummaryConfig = { enabled: false, model: DEFAULT_AI_MOD
 export const aiSummaryPath = (home: string) => join(home, AI_SUMMARY_FILE);
 
 // Nama model dan perintah dipakai sebagai argumen proses (tanpa shell), tetapi tetap dibatasi supaya berkas yang diubah orang lain tidak bisa menyelipkan apa pun.
-const SAFE_MODEL = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,60}$/;
-const SAFE_COMMAND = /^[^\0\r\n"]{1,300}$/;
+export const SAFE_MODEL = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,60}$/;
+export const SAFE_COMMAND = /^[^\0\r\n"]{1,300}$/;
 
 /** Membaca pengaturan. Tidak pernah melempar; apa pun yang tidak beres berarti MATI. */
 export function loadAiSummaryConfig(home: string): AiSummaryConfig {
