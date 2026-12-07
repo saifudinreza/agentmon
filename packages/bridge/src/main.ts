@@ -18,6 +18,7 @@ import { resolveRelayConfig, type ResolvedRelayConfig } from "./relay-config";
 import { createPolicyRemote } from "./policy/remote";
 import { createPolicyRuntime } from "./policy/runtime";
 import { createFileSessionFlags } from "./policy/session-flags";
+import { createTelegramBot } from "./telegram/bot";
 import { createTimeline } from "./timeline";
 
 function portFromEnv(): number {
@@ -62,6 +63,12 @@ async function main() {
     const turnReviewSeconds = Math.min(40, Math.max(0, Number.isFinite(Number(process.env.AGENTMON_TURN_REVIEW_SECONDS ?? "")) && process.env.AGENTMON_TURN_REVIEW_SECONDS ? Number(process.env.AGENTMON_TURN_REVIEW_SECONDS) : DEFAULT_REVIEW_WINDOW_MS / 1000));
     const turnReviews = createTurnReviews({ ...(checkpoints ? { checkpoints } : {}), log: (message) => createLogger(paths(agentmonHome()).log).info(message) });
     const ref: { daemon?: RunningDaemon } = {};
+    // Approval lewat Telegram (#053): opt-in (perintah `telegram setup --yes`), bawaan MATI.
+    const telegram = createTelegramBot({
+      home: agentmonHome(),
+      decide: (input) => ref.daemon?.approvals.decide(input) ?? { ok: false, reason: "unknown" },
+      logger: createLogger(paths(agentmonHome()).log),
+    });
     let emitOwnEvent: ((type: EventType, payload: Record<string, unknown>, sessionId: string) => void) | undefined;
     // Ringkasan giliran buatan AI (#042): opt-in (perintah `ai-summary on --yes`), bawaan MATI. Berjalan di latar belakang; hasilnya hanya bahan baca di HP.
     const aiSummary = createAiSummaryService({
@@ -104,7 +111,7 @@ async function main() {
       // dan `deny`. Perintah `pause` melepas semuanya.
       holdEnabled,
       // Dengan relay terpasang, aksi hanya ditahan bila ada HP yang bisa menjawab; tanpa relay, jawaban lewat CLI atau halaman lokal.
-      canAnswer: () => (relayConfig ? (relay?.canReachPhone() ?? false) : true),
+      canAnswer: () => (relayConfig ? (relay?.canReachPhone() ?? false) || telegram.reachable() : true),
       // Dilaporkan oleh perintah `status`: tersambung atau tidaknya relay dan ada HP online atau tidak.
       relayStatus: () => ({
         configured: Boolean(relayConfig) && !relayFailed,
@@ -115,6 +122,8 @@ async function main() {
         policy,
         sessionFlags,
         turnReviews,
+        // Umpan balik giliran hanya bisa dikirim dari aplikasi HP, bukan Telegram.
+        canGiveFeedback: () => (relayConfig ? (relay?.canReachPhone() ?? false) : true),
         isInternalSession: aiSummary.isInternal,
         onTurnRecap: (turn) => void aiSummary.request(turn),
         turnReviewWindowMs: Math.round(turnReviewSeconds * 1000),
@@ -134,11 +143,13 @@ async function main() {
           activity.record(event);
           logger.info(`event ${event.type} seq=${event.seq}`);
           relay?.send(event);
+          telegram.onEvent(event);
         },
       }),
     });
 
     ref.daemon = daemon;
+    telegram.start();
 
     // Terhubung ke relay bila laptop sudah terdaftar (perintah `register`) atau alamat dan token diisi lewat lingkungan.
     const relayUrl = relayConfig?.relayUrl;
@@ -202,6 +213,7 @@ async function main() {
       // Memberi relay kesempatan singkat (2 detik) menerima sisa antrean sebelum berhenti.
       void (relay ? relay.flush(2000) : Promise.resolve())
         .then(() => relay?.close())
+        .then(() => telegram.stop())
         .then(() => daemon.stop())
         .then(() => process.exit(0));
     };
