@@ -165,7 +165,7 @@ Hasil audit tabel, log, dan notifikasi di `packages/server`. Yang tersisa dan al
 | Isi push | Hanya jenis, `machineId`, `sessionId`, jumlah, dan `approvalId` tunggal. Tidak ada level risiko, perintah, atau nama berkas | Generik |
 | Log relay | Kejadian umum (peran, kode penolakan, jumlah). Catatan galat memakai `describeError` (nama dan kode saja) | Tidak |
 
-Temuan audit yang diperbaiki: pesan galat Drizzle berbentuk `Failed query: <SQL> params: <nilai>`, sehingga catatan `error.message` pada penyimpanan event yang gagal akan menulis isi event, hash token, atau kunci langganan push ke log. Semua catatan galat relay kini lewat `describeError` (`packages/server/src/logger.ts`), yang hanya mengeluarkan nama galat dan kode pendek; test menjaganya (`logger.test.ts`, `hub.test.ts`).
+Temuan audit yang diperbaiki: pesan galat Drizzle berbentuk `Failed query: <SQL> params: <nilai>`, sehingga catatan `error.message` pada penyimpanan event yang gagal akan menulis isi event, hash token, atau kunci langganan push ke log. Catatan galat di jalur penanganan pesan dan penyimpanan (hub, store, node) kini lewat `describeError` (`packages/server/src/logger.ts`), yang hanya mengeluarkan nama galat dan kode pendek. Pengecualian yang disengaja: `db/connect.ts` (galat pool koneksi, tanpa parameter query, pesannya disamarkan oleh `redactConnectionSecrets`) dan `db/migrate-cli.ts` (alat CLI, bukan log relay). Test menjaganya (`logger.test.ts`, `hub.test.ts`).
 
 ## 6. Riwayat dan perangkat baru
 - **HP baru hanya membaca event sejak ia dipasangkan** (ia hanya menerima kunci data `kid` saat ini). Alasan: HP yang baru dipasang adalah titik paling rawan (QR bocor), jadi ia tidak otomatis mewarisi seluruh sejarah.
