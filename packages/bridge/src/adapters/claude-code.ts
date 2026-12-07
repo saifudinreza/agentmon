@@ -234,7 +234,7 @@ function buildEvent(name: string, input: HookInput): Built | undefined {
  *                 (fungsi sebagai parameter = "callback": ibarat loket yang berkata
  *                 "kalau butuh stempel, panggil petugas ini")
  */
-export function mapClaudeCodeHook(input: HookInput, stampFor: (sessionId: string) => Stamp): ClaudeMapResult {
+export function mapClaudeCodeHook(input: HookInput, stampFor: (sessionId: string) => Stamp, agent: AgentMonEvent["agent"] = "claude-code"): ClaudeMapResult {
   const hookEvent = input.hook_event_name;
 
   // Langkah 1. Sengaja tidak dipakai: isinya teks perintah pengguna, dan tidak ada event
@@ -281,7 +281,7 @@ export function mapClaudeCodeHook(input: HookInput, stampFor: (sessionId: string
   if ("problem" in built) return { status: "invalid", hookEvent, message: built.problem };
 
   // Langkah 6b-6d. Periksa isi, beri identitas, rakit dan periksa surat lengkap.
-  const finished = buildClaudeEvent(built.type, built.payload, sessionId, stampFor);
+  const finished = buildClaudeEvent(built.type, built.payload, sessionId, stampFor, agent);
   if (!finished.ok) return { status: "invalid", hookEvent, message: finished.message };
   return { status: "event", event: finished.event };
 }
@@ -299,6 +299,7 @@ export function buildClaudeEvent(
   payload: Record<string, unknown>,
   sessionId: string,
   stampFor: (sessionId: string) => Stamp,
+  agent: AgentMonEvent["agent"] = "claude-code",
 ): { ok: true; event: AgentMonEvent } | { ok: false; message: string } {
   // Periksa ISI lebih dulu, SEBELUM memakai nomor urut. eventPayloads[...] memilih aturan isi
   // yang cocok untuk jenis event ini, .safeParse() memeriksanya tanpa melempar error (hasilnya
@@ -322,7 +323,7 @@ export function buildClaudeEvent(
     sessionId,
     seq: stamp.seq,
     ts: stamp.ts,
-    agent: "claude-code", // penanda surat ini dari agent mana
+    agent, // penanda surat ini dari agent mana (bawaan claude-code; adapter Codex mengisi "codex")
     type,
     payload,
   });
