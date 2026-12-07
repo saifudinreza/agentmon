@@ -63,3 +63,11 @@ Hook keluar kode 0 tanpa keluaran (atau tidak ada yang menjawab karena hook dile
 `packages/bridge/src/adapters/codex.ts`: pemetaan event (memakai ulang pemetaan Claude Code dengan agent `codex`), `codexHoldCandidate`, `toCodexDecision` (**tidak pernah `ask`**; terima sebagian belum terbukti untuk `apply_patch`, jadi kembali ke alur normal), `parseApplyPatch`, `assessCodexRisk` (tertinggi dari semua jalur patch; menghapus berkas = tinggi; patch tak terbaca tidak pernah rendah), dan `codexPatchDiffs` (diff nyata dari isi berkas sekarang, `mismatch` bila potongan tidak cocok). Satu perubahan kecil di inti: `mapClaudeCodeHook` dan `buildClaudeEvent` menerima parameter `agent` (bawaan `claude-code`).
 
 **Belum ada:** rute hook Codex di daemon, program hook `command` yang meneruskan ke daemon, `setup` untuk Codex (issue 050), penyembunyian fitur yang tidak didukung di UI, dan satu pun uji dengan Codex nyata. Tes memakai fixture yang ditulis dari dokumentasi.
+
+## Setup dan uninstall (issue 050)
+
+`packages/bridge/src/codex-config.ts`: `mergeCodexHooks` / `removeCodexHooks` (bentuk `hooks.json` dari dokumentasi; hook pengguna tetap utuh, idempoten, cadangan lewat penulis atomik yang sama dengan setup Claude Code), `checkCodexVersion` (versi minimum **belum diketahui**: dokumentasi tidak menyebutnya, jadi hasilnya `unknown` sampai diisi di `MIN_CODEX_VERSION`), dan `CODEX_TRUST_GUIDE` (panduan `/hooks`). Hook kita dikenali dari penanda `agentmon-codex-hook` di dalam command.
+
+- **`uninstall`** kini ikut membuang hook AgentMon dari `hooks.json` Codex (`$CODEX_HOME` atau `~/.codex`; `--dry-run` hanya melaporkan). Aman walau Codex tidak dipakai.
+- **`setup` belum memasang hook Codex.** Hook `command` butuh program penerus ke daemon dan rute daemon Codex yang belum ada; memasang hook ke program yang tidak ada hanya membuat Codex mencatat hook gagal. Fungsi pemasangan sudah siap dan diuji, tinggal dipanggil bila program itu ada.
+- Belum diuji dengan Codex nyata, termasuk bahwa `hooks.json` hasil penggabungan terbaca dan bisa dipercaya lewat `/hooks`.
