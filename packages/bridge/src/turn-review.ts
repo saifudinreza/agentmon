@@ -15,8 +15,9 @@
 //   - Hanya berkas yang tercatat sebagai bagian giliran yang bisa diminta diff-nya, dan jalurnya harus di dalam repo checkpoint.
 //   - Isi umpan balik dibersihkan dari karakter kontrol sebelum dibaca agent.
 import { randomUUID } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   MAX_TURN_FEEDBACK,
   TURN_DIFF_COMMAND,
@@ -51,6 +52,17 @@ type Waiter = { settle: (feedback: string | undefined) => void; timer: ReturnTyp
 const UNSAFE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g;
 export function cleanFeedback(text: string): string {
   return text.replace(/\r\n?/g, "\n").replace(UNSAFE, "").trim().slice(0, MAX_TURN_FEEDBACK);
+}
+
+// Jalur nyata (tautan simbolik dan nama pendek Windows diselesaikan). Berkas yang sudah dihapus: bagian yang masih ada diselesaikan, sisanya ditempel.
+// Perlu karena git melaporkan akar repo dalam bentuk nyata, sedangkan agent memberi jalur sesuai yang ia lihat (mis. /var di macOS adalah /private/var).
+function realish(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    const parent = dirname(path);
+    return parent === path ? path : join(realish(parent), basename(path));
+  }
 }
 
 export type TurnReviewOptions = {
@@ -156,14 +168,15 @@ export function createTurnReviews(options: TurnReviewOptions = {}) {
     if (!checkpointId || !entry || !options.checkpoints) {
       return { ok: false, reason: "no_checkpoint", message: "Tidak ada checkpoint untuk giliran ini, jadi diff gabungan tidak bisa dibuat." };
     }
-    const absolute = resolve(record.cwd, path);
-    const rel = relative(entry.root, absolute);
+    const root = realish(entry.root);
+    const absolute = realish(resolve(record.cwd, path));
+    const rel = relative(root, absolute);
     if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return { ok: false, reason: "unsafe_path", message: "Berkas ini di luar repo checkpoint." };
     const relPath = rel.split(sep).join("/");
 
     const before = await options.checkpoints.readFileAt(checkpointId, relPath, MAX_DIFF_BYTES);
     const now = await readNow(absolute);
-    const sensitive = classifyPath(absolute, { projectRoot: entry.root });
+    const sensitive = classifyPath(absolute, { projectRoot: root });
     const done = (change: FileChange): { ok: true; diff: FileDiff } => ({ ok: true, diff: { path, toolName: "Turn", sensitive, change } });
     if (before.kind === "unknown" || before.kind === "failed" || now.kind === "failed") return { ok: false, reason: "failed", message: "Isi berkas tidak bisa dibaca untuk dibandingkan." };
     if (before.kind === "binary" || now.kind === "binary") return done({ type: "binary", isNew: before.kind === "missing" });
