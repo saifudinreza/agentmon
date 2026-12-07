@@ -3,6 +3,7 @@
 import { createClaudeCodeHandler } from "./adapters/claude-code-handler";
 import { createCheckpointService, type CheckpointService } from "./checkpoint";
 import { createRollbackService } from "./rollback";
+import { createAiSummaryService } from "./ai-summary/service";
 import { createTurnReviews, DEFAULT_REVIEW_WINDOW_MS } from "./turn-review";
 import { createSessionActivity } from "./session-activity";
 import { DaemonAlreadyRunningError, DEFAULT_PORT, startDaemon, type RunningDaemon } from "./daemon";
@@ -62,6 +63,13 @@ async function main() {
     const turnReviews = createTurnReviews({ ...(checkpoints ? { checkpoints } : {}), log: (message) => createLogger(paths(agentmonHome()).log).info(message) });
     const ref: { daemon?: RunningDaemon } = {};
     let emitOwnEvent: ((type: EventType, payload: Record<string, unknown>, sessionId: string) => void) | undefined;
+    // Ringkasan giliran buatan AI (#042): opt-in (perintah `ai-summary on --yes`), bawaan MATI. Berjalan di latar belakang; hasilnya hanya bahan baca di HP.
+    const aiSummary = createAiSummaryService({
+      home: agentmonHome(),
+      getDiffs: (turnId) => turnReviews.diffsOf(turnId),
+      emit: (turnId, sessionId, summary) => emitOwnEvent?.("turn.ai_summary", { turnId, generatedBy: "ai", ...summary }, sessionId),
+      log: (message) => createLogger(paths(agentmonHome()).log).info(message),
+    });
     const rollback = checkpoints
       ? createRollbackService({
           checkpoints,
@@ -107,6 +115,8 @@ async function main() {
         policy,
         sessionFlags,
         turnReviews,
+        isInternalSession: aiSummary.isInternal,
+        onTurnRecap: (turn) => void aiSummary.request(turn),
         turnReviewWindowMs: Math.round(turnReviewSeconds * 1000),
         // Checkpoint git sebelum alat pengubah berkas. Matikan dengan AGENTMON_CHECKPOINT=0.
         ...(checkpoints ? { checkpoint: (cwd: string, sessionId: string) => (checkpoints as CheckpointService).create(cwd, { sessionId }) } : {}),
@@ -188,6 +198,7 @@ async function main() {
     const shutdown = () => {
       if (stopping) return; // /stop lalu Ctrl+C (atau dua kali /stop) tidak menjalankannya dua kali
       stopping = true;
+      aiSummary.stop(); // agent ringkasan yang sedang berjalan ikut dihentikan
       // Memberi relay kesempatan singkat (2 detik) menerima sisa antrean sebelum berhenti.
       void (relay ? relay.flush(2000) : Promise.resolve())
         .then(() => relay?.close())

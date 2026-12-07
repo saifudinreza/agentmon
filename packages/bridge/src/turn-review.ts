@@ -203,6 +203,18 @@ export function createTurnReviews(options: TurnReviewOptions = {}) {
     return diff;
   }
 
+  /** Diff gabungan semua berkas giliran (paling banyak `max`), untuk ringkasan AI. Berkas yang tidak bisa dibandingkan dilewati. */
+  async function diffsOf(turnId: string, max = 20): Promise<FileDiff[]> {
+    const record = records.get(turnId);
+    if (!record) return [];
+    const out: FileDiff[] = [];
+    for (const path of record.files.slice(0, max)) {
+      const result = await diffFor(turnId, path);
+      if (result.ok) out.push(result.diff);
+    }
+    return out;
+  }
+
   /** Menangani perintah dari HP. undefined = bukan perintah giliran. */
   async function handle(body: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
     if (body.type === TURN_FEEDBACK_COMMAND) {
@@ -227,7 +239,7 @@ export function createTurnReviews(options: TurnReviewOptions = {}) {
     return undefined;
   }
 
-  return { open, wait, feedback, release, resetSession, canOpenWindow, handle, get: (turnId: string) => records.get(turnId) };
+  return { open, wait, feedback, release, resetSession, canOpenWindow, handle, diffsOf, get: (turnId: string) => records.get(turnId) };
 }
 
 export type TurnReviews = ReturnType<typeof createTurnReviews>;

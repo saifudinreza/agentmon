@@ -19,6 +19,7 @@ import {
   HunkDecisionSchema,
   requireMixedHunks,
 } from "./approval";
+import { AiSummarySchema } from "./ai-summary";
 import { FileDiffSchema } from "./diff";
 import { DiffSummarySchema } from "./summary";
 import { PolicyResultSchema, RiskSchema } from "./risk";
@@ -147,6 +148,13 @@ export const eventPayloads = {
     awaitingFeedback: z.boolean().optional(), // laptop sedang menunggu umpan balik dari HP (sebentar)
     windowSeconds: z.int().positive().optional(), // berapa lama laptop menunggu
   }),
+  // Ringkasan giliran buatan AI (opt-in, #042). Label "dibuat AI" wajib di tampilan; tidak pernah memengaruhi risiko atau policy.
+  "turn.ai_summary": z.object({
+    turnId: nonEmpty,
+    generatedBy: z.literal("ai"),
+    summary: AiSummarySchema.shape.summary,
+    groups: AiSummarySchema.shape.groups,
+  }),
   // Titik simpan (checkpoint) dibuat sebelum agent mengubah file.
   "checkpoint.created": z.object({
     checkpointId: nonEmpty,
@@ -233,6 +241,7 @@ export const EventSchema = z.discriminatedUnion("type", [
   event("agent.notification"),
   event("agent.stopped"),
   event("turn.review_requested"),
+  event("turn.ai_summary"),
   event("checkpoint.created"),
   event("checkpoint.restored"),
   event("session.recap"),
