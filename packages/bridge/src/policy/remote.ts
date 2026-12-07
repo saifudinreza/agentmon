@@ -27,6 +27,8 @@ import {
   type PolicyFile,
   type PolicyRefusalReason,
   type PolicyRemoteResult,
+  SUGGEST_MIN_APPROVALS,
+  SUGGESTABLE_TOOLS,
   type Rule,
 } from "@agentmon/shared";
 import { loadPolicy, plainText, userPolicyPath, type PolicyLoad } from "./config";
@@ -39,12 +41,15 @@ export type PolicyRemote = {
 
 export type PolicyRemoteOptions = {
   home: string;
+  /** Persetujuan yang sudah selesai (dari mesin izin). Dasar saran aturan; tanpa ini tidak ada saran. */
+  history?: () => ReadonlyArray<{ toolName: string; toolInput: Record<string, unknown>; status: string }>;
   log?: (message: string) => void;
   /** Hanya untuk tes. */
   evaluate?: typeof evaluatePolicy;
 };
 
 const NOTE = "Ditambah dari HP";
+const MAX_SUGGESTIONS = 10;
 
 export function createPolicyRemote(options: PolicyRemoteOptions): PolicyRemote {
   const path = userPolicyPath(options.home);
@@ -71,27 +76,59 @@ export function createPolicyRemote(options: PolicyRemoteOptions): PolicyRemote {
     }
   };
 
-  const list = (commandId: string): PolicyRemoteResult => {
-    const loaded = loadPolicy({ userPath: path });
-    return { type: POLICY_RESULT_REPLY, commandId, outcome: "list", rules: loaded.rules, problems: loaded.problems.map((p) => plainText(p, 300)) };
+  // Saran: perintah shell persis yang sudah disetujui berulang kali (oleh manusia), belum tercakup aturan izinkan, dan yang mesin policy akan
+  // benar-benar mengizinkannya. Tidak pernah wildcard dan tidak pernah aksi berisiko tinggi, karena lolos syarat yang sama dengan `policy.add`.
+  const suggest = (rules: readonly Rule[]): Array<{ tool: (typeof SUGGESTABLE_TOOLS)[number]; command: string; count: number }> => {
+    const counts = new Map<string, { tool: (typeof SUGGESTABLE_TOOLS)[number]; command: string; count: number }>();
+    for (const item of options.history?.() ?? []) {
+      if (item.status !== "approved") continue;
+      const tool = SUGGESTABLE_TOOLS.find((name) => name.toLowerCase() === item.toolName.toLowerCase());
+      const command = item.toolInput.command;
+      if (!tool || typeof command !== "string") continue;
+      const key = `${tool}\u0000${command}`;
+      const seen = counts.get(key);
+      if (seen) seen.count += 1;
+      else counts.set(key, { tool, command, count: 1 });
+    }
+    const out: Array<{ tool: (typeof SUGGESTABLE_TOOLS)[number]; command: string; count: number }> = [];
+    for (const candidate of [...counts.values()].sort((a, b) => b.count - a.count)) {
+      if (candidate.count < SUGGEST_MIN_APPROVALS || out.length >= MAX_SUGGESTIONS) continue;
+      const rule = candidateRule(candidate.tool, candidate.command);
+      if (!rule || covered(rules, candidate.tool, candidate.command) || !engineAllows(rule, candidate.tool, candidate.command)) continue;
+      out.push(candidate);
+    }
+    return out;
   };
 
+  const list = (commandId: string): PolicyRemoteResult => {
+    const loaded = loadPolicy({ userPath: path });
+    // Berkas rusak: tidak ada saran (aturan tidak bisa ditambah ke berkas yang rusak).
+    const suggestions = loaded.userFile === "invalid" ? [] : suggest(loaded.rules);
+    return { type: POLICY_RESULT_REPLY, commandId, outcome: "list", rules: loaded.rules, problems: loaded.problems.map((p) => plainText(p, 300)), suggestions };
+  };
+
+  // Satu perintah polos dan sempit: tanpa `*`, tanpa spasi di ujung, lolos bentuk aturan yang sah.
+  const candidateRule = (tool: string, command: string, id = "hp-uji"): Rule | undefined => {
+    if (command !== command.trim() || command.includes("*")) return undefined;
+    const parsed = RuleSchema.safeParse({ id, action: "allow", tool, commands: [command], note: NOTE });
+    return parsed.success ? parsed.data : undefined;
+  };
+  // Mesin policy sendiri yang menentukan: dengan aturan ini saja, perintah itu harus benar-benar diizinkan.
+  const engineAllows = (rule: Rule, tool: string, command: string): boolean => {
+    const trial: PolicyLoad = { rules: [rule], userFile: "ok", repoFile: "missing", ignoredRepoAllow: 0, problems: [] };
+    return evaluate({ toolName: tool, toolInput: { command } }, trial).action === "allow";
+  };
+  const covered = (rules: readonly Rule[], tool: string, command: string): boolean =>
+    rules.some((r) => r.action === "allow" && r.tool.toLowerCase() === tool.toLowerCase() && r.commands?.includes(command));
+
   const add = (commandId: string, tool: string, command: string): PolicyRemoteResult => {
-    // Satu perintah polos dan sempit: tanpa `*`, tanpa spasi di ujung, dan lolos bentuk aturan yang sah.
-    const candidate = { id: "hp-uji", action: "allow", tool, commands: [command], note: NOTE };
-    if (command !== command.trim() || command.includes("*") || !RuleSchema.safeParse(candidate).success) {
-      return refuse(commandId, "invalid_command", "Perintah harus satu perintah persis, tanpa tanda * dan tanpa karakter shell.");
-    }
+    if (!candidateRule(tool, command)) return refuse(commandId, "invalid_command", "Perintah harus satu perintah persis, tanpa tanda * dan tanpa karakter shell.");
     const loaded = loadPolicy({ userPath: path });
     if (loaded.userFile === "invalid") return refuse(commandId, "policy_file_invalid", "Berkas aturan di laptop rusak, jadi tidak diubah. Perbaiki di laptop dulu.");
-    if (loaded.rules.some((r) => r.action === "allow" && r.tool.toLowerCase() === tool.toLowerCase() && r.commands?.includes(command))) {
-      return refuse(commandId, "duplicate", "Aturan izinkan untuk perintah ini sudah ada.");
-    }
+    if (covered(loaded.rules, tool, command)) return refuse(commandId, "duplicate", "Aturan izinkan untuk perintah ini sudah ada.");
     if (loaded.rules.length >= MAX_RULES) return refuse(commandId, "too_many_rules", "Jumlah aturan sudah mencapai batas.");
-    // Mesin policy sendiri yang menentukan: dengan aturan ini saja, perintah itu harus benar-benar diizinkan.
-    const rule = RuleSchema.parse({ ...candidate, id: newId(loaded.rules) });
-    const trial: PolicyLoad = { rules: [rule], userFile: "ok", repoFile: "missing", ignoredRepoAllow: 0, problems: [] };
-    if (evaluate({ toolName: tool, toolInput: { command } }, trial).action !== "allow") {
+    const rule = candidateRule(tool, command, newId(loaded.rules)) as Rule;
+    if (!engineAllows(rule, tool, command)) {
       return refuse(commandId, "not_allowed", "Perintah ini tidak aman untuk diizinkan otomatis (risiko tinggi, tidak dikenal, atau tidak bisa dianalisis).");
     }
     if (!write([...loaded.rules, rule])) return refuse(commandId, "write_failed", "Aturan tidak bisa disimpan di laptop.");

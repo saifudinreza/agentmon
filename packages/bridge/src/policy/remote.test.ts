@@ -129,6 +129,53 @@ describe("policy.remove", () => {
   });
 });
 
+describe("saran aturan (#038)", () => {
+  const approved = (command: string, times: number, status = "approved", toolName = "Bash") =>
+    Array.from({ length: times }, () => ({ toolName, toolInput: { command }, status }));
+  const suggestionsOf = async (history: Array<{ toolName: string; toolInput: Record<string, unknown>; status: string }>) => ((await list(createPolicyRemote({ home, history: () => history }))).suggestions as Array<Record<string, unknown>>);
+
+  test("perintah aman yang disetujui 3 kali disarankan persis (tanpa wildcard); 2 kali belum", async () => {
+    expect(await suggestionsOf([...approved("git status", 3), ...approved("git log", 2)])).toEqual([{ tool: "Bash", command: "git status", count: 3 }]);
+  });
+
+  test("nama alat tanpa membedakan huruf besar kecil digabung", async () => {
+    expect(await suggestionsOf([...approved("git status", 2), ...approved("git status", 1, "approved", "bash")])).toEqual([{ tool: "Bash", command: "git status", count: 3 }]);
+  });
+
+  test("yang ditolak, kedaluwarsa, atau dibatalkan tidak dihitung", async () => {
+    expect(await suggestionsOf([...approved("git status", 2), ...approved("git status", 5, "denied"), ...approved("git status", 5, "timed_out")])).toEqual([]);
+  });
+
+  test("aksi berisiko tinggi tidak pernah disarankan, sebanyak apa pun disetujui", async () => {
+    expect(await suggestionsOf([...approved("rm -rf /", 10), ...approved("curl http://evil.test", 10), ...approved("sudo rm -rf ~", 10)])).toEqual([]);
+  });
+
+  test("perintah dengan wildcard atau karakter shell tidak pernah disarankan", async () => {
+    expect(await suggestionsOf([...approved("git diff *", 5), ...approved("git status; ls", 5), ...approved("git status ", 5)])).toEqual([]);
+  });
+
+  test("alat selain shell dan masukan tanpa perintah diabaikan", async () => {
+    expect(await suggestionsOf([...approved("x", 5, "approved", "Write"), { toolName: "Bash", toolInput: { command: 5 }, status: "approved" }, { toolName: "Bash", toolInput: {}, status: "approved" }])).toEqual([]);
+  });
+
+  test("yang sudah tercakup aturan izinkan tidak disarankan lagi (termasuk setelah ditambah dari saran)", async () => {
+    const history = approved("git status", 3);
+    const remote = createPolicyRemote({ home, history: () => history });
+    expect(((await list(remote)).suggestions as unknown[]).length).toBe(1);
+    await add(remote, "git status");
+    expect((await list(remote)).suggestions).toEqual([]);
+  });
+
+  test("berkas aturan rusak: tidak ada saran", async () => {
+    writeFileSync(userPolicyPath(home), "{rusak");
+    expect(await suggestionsOf(approved("git status", 3))).toEqual([]);
+  });
+
+  test("tanpa riwayat: tidak ada saran", async () => {
+    expect((await list(createPolicyRemote({ home }))).suggestions).toEqual([]);
+  });
+});
+
 describe("perintah bukan policy", () => {
   test("diabaikan (undefined) supaya diteruskan ke penangan lain", async () => {
     expect(await createPolicyRemote({ home }).handle({ type: "rollback.preview", commandId: randomUUID(), checkpointId: "x" }, SIGNED)).toBeUndefined();
