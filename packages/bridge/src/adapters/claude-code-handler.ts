@@ -145,6 +145,8 @@ export type ClaudeCodeHandlerOptions = {
   turnReviews?: TurnReviews;
   /** Lama menunggu umpan balik (ms). 0 = rekap dikirim tetapi hook tidak ditahan. Bawaan DEFAULT_REVIEW_WINDOW_MS. */
   turnReviewWindowMs?: number;
+  /** Adakah yang bisa mengirim umpan balik giliran? (Telegram bisa memutuskan izin, tetapi tidak ini.) Bawaan: ya. */
+  canGiveFeedback?: () => boolean;
   /** Sesi milik agent ringkasan AI (#042): SEMUA hook-nya diabaikan, supaya tidak ada hook rekursif. */
   isInternalSession?: (sessionId: string) => boolean;
   /** Dipanggil setelah rekap giliran dikirim (mis. untuk ringkasan AI di latar belakang). Tidak ditunggu, dan galatnya tidak pernah sampai ke agent. */
@@ -599,7 +601,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     if (active === false) reviews?.resetSession(sessionId); // Stop yang bukan akibat umpan balik = giliran baru dari pengguna
     const files = [...turn.files];
     const cwd = typeof input.cwd === "string" ? input.cwd : "";
-    const mayWait = reviews !== undefined && reviewWindowMs > 0 && active !== true && reviews.canOpenWindow(sessionId) && context.control.canHold();
+    const mayWait = reviews !== undefined && reviewWindowMs > 0 && active !== true && reviews.canOpenWindow(sessionId) && context.control.canHold() && (options.canGiveFeedback?.() ?? true);
     const record = reviews?.open({ sessionId, cwd, files, ...(turn.checkpointId ? { checkpointId: turn.checkpointId } : {}) });
     emitOwn(
       "turn.review_requested",

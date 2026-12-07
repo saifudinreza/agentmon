@@ -33,6 +33,7 @@ import { autostartStatus, installAutostart, removeAutostart, reportAutostart, ty
 import { loadAiSummaryConfig, QUOTA_NOTICE, setAiSummaryEnabled } from "./ai-summary/config";
 import { runPolicy } from "./policy/cli";
 import { runRegister } from "./register";
+import { runTelegram } from "./telegram/cli";
 import { toWebSocketUrl } from "./relay-client";
 import { runSetup } from "./setup";
 import { runUninstall, type UninstallOptions } from "./uninstall";
@@ -114,13 +115,15 @@ const USAGE = [
   "  policy test|preset        uji aturan otomatis tanpa menjalankan perintah (lihat docs/policy.md)",
   "  ai-summary status | on --yes | off",
   "                            ringkasan giliran buatan AI (opt-in, memakai kuota agent Anda; bawaan mati)",
+  "  telegram setup --yes | status | off",
+  "                            approval lewat Telegram untuk risiko rendah dan sedang (opt-in; baca docs/telegram.md)",
   "  pair                      pasangkan HP lewat QR (butuh relay terdaftar dan AGENTMON_APP_URL)",
 ].join("\n");
 
 /** Menjalankan satu perintah. Mengembalikan kode keluar (0 = berhasil). */
 export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
   const [command, ...rest] = argv;
-  if (!command || !["status", "pause", "resume", "approve", "deny", "ui", "pair", "devices", "revoke", "register", "policy", "setup", "autostart", "uninstall", "ai-summary"].includes(command)) {
+  if (!command || !["status", "pause", "resume", "approve", "deny", "ui", "pair", "devices", "revoke", "register", "policy", "setup", "autostart", "uninstall", "ai-summary", "telegram"].includes(command)) {
     deps.err(USAGE);
     return command ? 2 : 0;
   }
@@ -128,6 +131,9 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
 
   // `policy` hanya menguji dan mencetak aturan; tidak menyentuh daemon.
   if (command === "policy") return runPolicy(rest, deps, home);
+
+  // `telegram` hanya mengurus pengaturan; daemon membacanya ulang sendiri.
+  if (command === "telegram") return runTelegram(rest, deps, home);
 
   // `ai-summary` menyalakan atau mematikan ringkasan AI; hanya menulis berkas pengaturan (daemon membacanya ulang tiap kali), tidak butuh daemon.
   if (command === "ai-summary") {
