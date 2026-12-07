@@ -99,6 +99,8 @@ export const eventPayloads = {
     diffSummary: DiffSummarySchema.optional(),
     // true bila ada isi (input atau diff) yang terlalu besar dan tidak dikirim utuh ke HP. HP tidak boleh menyetujuinya.
     truncated: z.boolean().optional(),
+    // true bila pendapat kedua (#056) benar-benar sedang disusun; event `approval.opinion` menyusul. Tanpa ini HP tidak perlu memuat sesi.
+    opinionPending: z.boolean().optional(),
     expiresAt: isoDate, // batas waktu menjawab
   }),
   // Izin sudah diputuskan (oleh kamu, atau waktu habis, atau dibatalkan).

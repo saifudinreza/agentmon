@@ -132,7 +132,7 @@ async function main() {
         // Umpan balik giliran hanya bisa dikirim dari aplikasi HP, bukan Telegram.
         canGiveFeedback: () => (relayConfig ? (relay?.canReachPhone() ?? false) : true),
         isInternalSession: (sessionId) => aiSummary.isInternal(sessionId) || secondOpinion.isInternal(sessionId),
-        onApprovalDiff: (approval) => void secondOpinion.request(approval),
+        onApprovalDiff: (approval) => secondOpinion.request(approval),
         onTurnRecap: (turn) => void aiSummary.request(turn),
         turnReviewWindowMs: Math.round(turnReviewSeconds * 1000),
         // Checkpoint git sebelum alat pengubah berkas. Matikan dengan AGENTMON_CHECKPOINT=0.

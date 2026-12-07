@@ -154,6 +154,7 @@ export const id = {
   "approval.diff.mismatch": "Perubahan tidak cocok dengan isi berkas: {message}",
   "approval.diff.hidden": "…{count} baris lagi tidak ditampilkan",
   "event.approval.opinion": "Pendapat kedua (dibuat AI)",
+  "opinion.pending": "Pendapat kedua sedang disusun. Anda boleh memutuskan tanpa menunggunya.",
   "opinion.title": "Pendapat kedua (dibuat AI)",
   "opinion.note": "Pendapat, bukan keputusan. Agent kedua hanya melihat perubahan ini dan bisa salah.",
   "opinion.partial": "Ada baris panjang yang dipotong, jadi agent kedua tidak melihat semuanya.",

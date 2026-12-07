@@ -42,7 +42,7 @@ describe("pendapat kedua", () => {
       calls++;
       return "";
     });
-    await s.request(approval());
+    expect(s.request(approval())).toBeUndefined();
     expect([calls, events.length]).toEqual([0, 0]);
   });
 
@@ -87,7 +87,7 @@ describe("pendapat kedua", () => {
     const dir = home();
     const { s, events } = service(dir, hang);
     const first = s.request(approval());
-    await s.request({ ...approval(), approvalId: "ap2" });
+    expect(s.request({ ...approval(), approvalId: "ap2" })).toBeUndefined();
     setSecondOpinion(dir, { enabled: false });
     await first;
     expect(events).toHaveLength(1);

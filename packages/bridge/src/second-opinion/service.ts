@@ -14,7 +14,7 @@ import type { FileDiff } from "@agentmon/shared";
 import { buildPrompt, stripUnsafe } from "../ai-summary/prompt";
 import { runClaude, type Runner, type Usage } from "../ai-summary/runner";
 import { extractJson } from "../ai-summary/validate";
-import { loadSecondOpinionConfig } from "./config";
+import { loadSecondOpinionConfig, type SecondOpinionConfig } from "./config";
 
 const INTERNAL_TTL_MS = 5 * 60_000;
 const POLL_MS = 2000;
@@ -50,6 +50,8 @@ export function parseOpinion(answer: string): { opinion: string; concerns: strin
   return { opinion, concerns };
 }
 
+type Approval = { approvalId: string; sessionId: string; diff: FileDiff; expiresAt: string; settled: Promise<unknown> };
+
 export function createSecondOpinionService(options: SecondOpinionOptions) {
   const run = options.run ?? runClaude;
   const log = options.log ?? (() => undefined);
@@ -60,15 +62,16 @@ export function createSecondOpinionService(options: SecondOpinionOptions) {
 
   const isInternal = (sessionId: string): boolean => (internal.get(sessionId) ?? Number.NEGATIVE_INFINITY) >= now();
 
-  async function request(approval: { approvalId: string; sessionId: string; diff: FileDiff; expiresAt: string; settled: Promise<unknown> }): Promise<void> {
+  /** Mengembalikan janji bila tinjauan dimulai, atau undefined bila dilewati. Tidak pernah melempar atau menolak. */
+  function request(approval: Approval): Promise<void> | undefined {
     try {
       const config = loadSecondOpinionConfig(options.home);
       if (!config.enabled) return;
       const { change } = approval.diff;
       if (change.type !== "text" || change.hunks.length === 0) return;
-      if (running) return log("pendapat kedua: dilewati (masih ada yang berjalan)");
-      const built = buildPrompt([approval.diff]);
-      if (built.known.size === 0) return log("pendapat kedua: dilewati (perubahan terlalu besar)");
+      if (running) return void log("pendapat kedua: dilewati (masih ada yang berjalan)");
+      const built = buildPrompt([approval.diff], undefined, "Ulas usulan perubahan berikut.");
+      if (built.known.size === 0) return void log("pendapat kedua: dilewati (perubahan terlalu besar)");
       const timeoutMs = Math.min(config.timeoutSeconds * 1000, Date.parse(approval.expiresAt) - now());
       if (!(timeoutMs > 0)) return;
 
@@ -91,13 +94,34 @@ export function createSecondOpinionService(options: SecondOpinionOptions) {
         if (running === controller) abort("cancelled");
       });
 
+      return review(approval, config, built.prompt, timeoutMs, sessionId, controller, () => reason).finally(() => {
+        clearTimeout(timer);
+        clearInterval(poll);
+        running = undefined;
+      });
+    } catch (error) {
+      log(`pendapat kedua: galat (${error instanceof Error ? error.name : "galat"})`);
+      return undefined;
+    }
+  }
+
+  async function review(
+    approval: Approval,
+    config: SecondOpinionConfig,
+    prompt: string,
+    timeoutMs: number,
+    sessionId: string,
+    controller: AbortController,
+    stoppedBy: () => "cancelled" | "timed_out" | undefined,
+  ): Promise<void> {
+    try {
       const startedAt = now();
       let usage: Usage = {};
       let result: { opinion: string; concerns: string[] } | undefined;
       try {
         const answer = await run({
           system: OPINION_SYSTEM_PROMPT,
-          prompt: built.prompt,
+          prompt,
           sessionId,
           model: config.model,
           command: config.command,
@@ -105,19 +129,16 @@ export function createSecondOpinionService(options: SecondOpinionOptions) {
           signal: controller.signal,
           onUsage: (u) => (usage = u),
         });
-        if (!reason) result = parseOpinion(answer);
+        if (!stoppedBy()) result = parseOpinion(answer);
       } catch (error) {
         log(`pendapat kedua: gagal (${error instanceof Error ? error.message.slice(0, 120) : "galat"})`);
-      } finally {
-        clearTimeout(timer);
-        clearInterval(poll);
-        running = undefined;
       }
-      const partial = change.hunks.some((hunk) => hunk.lines.some((line) => line.text.length > MAX_LINE_CHARS));
+      const { change } = approval.diff;
+      const partial = change.type === "text" && change.hunks.some((hunk) => hunk.lines.some((line) => line.text.length > MAX_LINE_CHARS));
       options.emit(approval.sessionId, {
         approvalId: approval.approvalId,
         generatedBy: "ai",
-        status: result ? "ok" : (reason ?? "failed"),
+        status: result ? "ok" : (stoppedBy() ?? "failed"),
         model: config.model,
         durationMs: Math.max(0, Math.round(now() - startedAt)),
         ...(result ? { opinion: result.opinion, concerns: result.concerns } : {}),

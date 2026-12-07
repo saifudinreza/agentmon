@@ -26,7 +26,13 @@ export function SecondOpinion({ entry, machineId, sessionId, approvalId }: { ent
   }, [entry.store, machineId, sessionId]);
   const events = state.events[sessionKey(machineId, sessionId)];
   const opinion = useMemo(() => opinionOf(events ?? [], approvalId), [events, approvalId]);
-  if (!opinion) return null;
+  if (!opinion) {
+    return (
+      <p role="status" className="rounded-2xl border border-dashed border-line bg-surface p-4 text-sm text-muted">
+        {t("opinion.pending")}
+      </p>
+    );
+  }
 
   const tokens = (opinion.inputTokens ?? 0) + (opinion.outputTokens ?? 0);
   const meta = [

@@ -148,6 +148,7 @@ export const en: Record<MessageKey, string> = {
   "approval.diff.mismatch": "The change does not match the file's content: {message}",
   "approval.diff.hidden": "…{count} more lines not shown",
   "event.approval.opinion": "Second opinion (AI-generated)",
+  "opinion.pending": "A second opinion is being written. You can decide without waiting.",
   "opinion.title": "Second opinion (AI-generated)",
   "opinion.note": "An opinion, not a decision. The second agent only sees this change and can be wrong.",
   "opinion.partial": "Long lines were cut, so the second agent did not see everything.",

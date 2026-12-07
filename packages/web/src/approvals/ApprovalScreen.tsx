@@ -295,7 +295,7 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
       )}
       <Section title={t("approval.diff")}>{approval.diff ? <DiffSection diff={approval.diff} /> : <p className="text-sm text-muted">{t("approval.diff.none")}</p>}</Section>
 
-      {approval.diff && <SecondOpinion entry={entry} machineId={machineId} sessionId={approval.sessionId} approvalId={approvalId} />}
+      {approval.opinionPending && <SecondOpinion entry={entry} machineId={machineId} sessionId={approval.sessionId} approvalId={approvalId} />}
 
       {canReviewByPart && approval.diff && (
         hunkMode ? (
