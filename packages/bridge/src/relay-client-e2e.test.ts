@@ -152,4 +152,21 @@ describe("klien relay + E2E aktif", () => {
     const opened = openSigned(s, h.keys.rx, h.laptopSign, { direction: "reply", machineId: MACHINE, deviceId: DEVICE }, reply?.body);
     expect(JSON.parse(new TextDecoder().decode(opened))).toMatchObject({ outcome: "invalid" });
   });
+
+  test("keputusan yang diputar ulang (nomor perintah sama) ditolak pada level klien relay: tidak sampai mesin keputusan, tanpa balasan tambahan", async () => {
+    const h = await harness({ trust: true });
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const event = makeEvent("approval.requested", { approvalId: "a1", expiresAt, command: "ls" });
+    h.client.send(event);
+    await vi.waitFor(() => expect(h.received.filter((f) => f.kind === "event")).toHaveLength(1));
+    const hash = toB64(s, approvalHash(s, utf8(JSON.stringify({ approvalId: "a1", expiresAt, command: "ls" }))));
+    const sealed = h.phoneCommand({ type: "approval.decision", commandId: "c-replay", approvalId: "a1", decision: "allow", sessionId: "sesi-1", eventId: event.id, h: hash });
+    h.sendCommand(sealed);
+    await vi.waitFor(() => expect(h.decisions).toHaveLength(1));
+    const repliesSebelum = h.received.filter((f) => f.kind === "reply").length; // 1 dari perintah pertama
+    h.sendCommand(sealed); // diputar ulang
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(h.decisions).toHaveLength(1); // tidak ditambah
+    expect(h.received.filter((f) => f.kind === "reply")).toHaveLength(repliesSebelum); // autentikasi gagal: tanpa balasan baru
+  });
 });
