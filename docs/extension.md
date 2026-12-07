@@ -19,3 +19,4 @@ Aktivasi hanya mendaftarkan perintah dan item status bar; pemeriksaan status per
 ## Belum terbukti
 
 Semua logika inti dites (`src/core/core.test.ts`), tetapi **belum dijalankan di editor sungguhan**: tombol, panel QR, dan status bar belum dilihat langsung; "setup sampai pairing tanpa terminal" dan "startup tidak lebih lambat" belum diukur; daemon tidak dinyalakan oleh extension (pakai autostart). Pengemasan (`vsce`) dan publikasi masuk issue 052.
+- Port daemon selain bawaan hanya dikenali bila AGENTMON_PORT ada di lingkungan editor.

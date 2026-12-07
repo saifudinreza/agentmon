@@ -10,6 +10,12 @@ import { barState, fetchStatus, readControlToken } from "./core/status";
 
 const DAEMON_PORT = Number(process.env.AGENTMON_PORT) || 47821;
 
+/** Mematikan proses beserta anak-anaknya: dijalankan lewat shell, jadi di Windows kill() biasa hanya menghentikan cmd. */
+function killTree(child: ChildProcess): void {
+  if (process.platform === "win32" && child.pid !== undefined) execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, () => undefined);
+  else child.kill();
+}
+
 function nodeVersion(): Promise<string | undefined> {
   return new Promise((done) => execFile("node", ["--version"], { timeout: 5000, windowsHide: true }, (error, stdout) => done(error ? undefined : String(stdout))));
 }
@@ -64,6 +70,8 @@ export function activate(context: vscode.ExtensionContext): void {
     return child;
   }
 
+  let activePair: vscode.WebviewPanel | undefined;
+
   context.subscriptions.push(
     vscode.commands.registerCommand("agentmon.setup", async () => {
       if (!(await ensureNode())) return;
@@ -74,6 +82,10 @@ export function activate(context: vscode.ExtensionContext): void {
       });
     }),
     vscode.commands.registerCommand("agentmon.pair", async () => {
+      if (activePair) {
+        activePair.reveal();
+        return;
+      }
       if (!(await ensureNode())) return;
       let collected = "";
       let panel: vscode.WebviewPanel | undefined;
@@ -83,7 +95,11 @@ export function activate(context: vscode.ExtensionContext): void {
         const url = extractPairingUrl(collected);
         if (!url) return;
         panel = vscode.window.createWebviewPanel("agentmonPair", "AgentMon: Pair device", vscode.ViewColumn.Beside, { enableScripts: false });
-        panel.onDidDispose(() => child?.kill());
+        activePair = panel;
+        panel.onDidDispose(() => {
+          activePair = undefined;
+          if (child) killTree(child);
+        });
         void pairingHtml(url).then((html) => {
           if (panel) panel.webview.html = html;
         });
