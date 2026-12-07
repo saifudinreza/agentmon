@@ -4,6 +4,7 @@ import { createClaudeCodeHandler } from "./adapters/claude-code-handler";
 import { createCheckpointService, type CheckpointService } from "./checkpoint";
 import { createRollbackService } from "./rollback";
 import { createAiSummaryService } from "./ai-summary/service";
+import { createSecondOpinionService } from "./second-opinion/service";
 import { createTurnReviews, DEFAULT_REVIEW_WINDOW_MS } from "./turn-review";
 import { createSessionActivity } from "./session-activity";
 import { DaemonAlreadyRunningError, DEFAULT_PORT, startDaemon, type RunningDaemon } from "./daemon";
@@ -77,6 +78,12 @@ async function main() {
       emit: (turnId, sessionId, summary) => emitOwnEvent?.("turn.ai_summary", { turnId, generatedBy: "ai", ...summary }, sessionId),
       log: (message) => createLogger(paths(agentmonHome()).log).info(message),
     });
+    // Pendapat kedua atas usulan perubahan berkas (#056): opt-in (`second-opinion on --yes`), bawaan MATI. Tidak pernah ditunggu keputusan.
+    const secondOpinion = createSecondOpinionService({
+      home: agentmonHome(),
+      emit: (sessionId, payload) => emitOwnEvent?.("approval.opinion", payload, sessionId),
+      log: (message) => createLogger(paths(agentmonHome()).log).info(message),
+    });
     const rollback = checkpoints
       ? createRollbackService({
           checkpoints,
@@ -124,7 +131,8 @@ async function main() {
         turnReviews,
         // Umpan balik giliran hanya bisa dikirim dari aplikasi HP, bukan Telegram.
         canGiveFeedback: () => (relayConfig ? (relay?.canReachPhone() ?? false) : true),
-        isInternalSession: aiSummary.isInternal,
+        isInternalSession: (sessionId) => aiSummary.isInternal(sessionId) || secondOpinion.isInternal(sessionId),
+        onApprovalDiff: (approval) => secondOpinion.request(approval),
         onTurnRecap: (turn) => void aiSummary.request(turn),
         turnReviewWindowMs: Math.round(turnReviewSeconds * 1000),
         // Checkpoint git sebelum alat pengubah berkas. Matikan dengan AGENTMON_CHECKPOINT=0.
@@ -210,6 +218,7 @@ async function main() {
       if (stopping) return; // /stop lalu Ctrl+C (atau dua kali /stop) tidak menjalankannya dua kali
       stopping = true;
       aiSummary.stop(); // agent ringkasan yang sedang berjalan ikut dihentikan
+      secondOpinion.stop();
       // Memberi relay kesempatan singkat (2 detik) menerima sisa antrean sebelum berhenti.
       void (relay ? relay.flush(2000) : Promise.resolve())
         .then(() => relay?.close())

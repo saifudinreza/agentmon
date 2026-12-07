@@ -151,6 +151,11 @@ export type ClaudeCodeHandlerOptions = {
   isInternalSession?: (sessionId: string) => boolean;
   /** Dipanggil setelah rekap giliran dikirim (mis. untuk ringkasan AI di latar belakang). Tidak ditunggu, dan galatnya tidak pernah sampai ke agent. */
   onTurnRecap?: (turn: { turnId: string; sessionId: string }) => void;
+  /**
+   * Izin berisi perubahan berkas akan diminta (#056). Mengembalikan sesuatu selain undefined bila tinjauan dimulai. Tidak ditunggu;
+   * `settled` selesai saat izinnya selesai.
+   */
+  onApprovalDiff?: (approval: { approvalId: string; sessionId: string; diff: FileDiff; expiresAt: string; settled: Promise<unknown> }) => unknown;
   registerEmitter?: (emit: (type: EventType, payload: Record<string, unknown>, sessionId: string) => void) => void;
 };
 
@@ -529,6 +534,15 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
       ...(diff !== undefined ? { diff } : {}),
     });
     logger.info(`menahan ${hold.point} alat=${hold.toolName}, menunggu keputusan`);
+    // Pendapat kedua dimulai di sini supaya permintaan ke HP bisa menandainya; jawabannya butuh beberapa detik, jadi selalu menyusul.
+    let opinionPending = false;
+    if (diff !== undefined) {
+      try {
+        opinionPending = options.onApprovalDiff?.({ approvalId: ticket.approvalId, sessionId: hold.sessionId, diff, expiresAt: ticket.expiresAt, settled: ticket.outcome }) !== undefined;
+      } catch {
+        // pengamat tidak boleh mengganggu keputusan
+      }
+    }
     // Kabari timeline/HP bahwa ada permintaan baru.
     emitOwn(
       "approval.requested",
@@ -538,6 +552,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
         toolInput: bounded.input,
         risk,
         ...(bounded.truncated || diffOmitted ? { truncated: true } : {}),
+        ...(opinionPending ? { opinionPending: true } : {}),
         // Ringkasan satu baris dan perubahan berkas untuk ditampilkan di HP sebelum memutuskan.
         ...(diff !== undefined ? { summary: summarizeDiff(diff), diffSummary: buildDiffSummary([diff]), ...(diffOmitted ? {} : { diff }) } : {}),
         expiresAt: ticket.expiresAt,

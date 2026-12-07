@@ -62,6 +62,7 @@ export const PendingApprovalSchema = z.object({
   diff: FileDiffSchema.optional(),
   diffSummary: DiffSummarySchema.optional(),
   truncated: z.boolean().optional(),
+  opinionPending: z.boolean().optional(),
   requestedAt: isoDate,
   expiresAt: isoDate,
 });

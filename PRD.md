@@ -378,7 +378,7 @@ type PolicyResult = {
 };
 ```
 
-**Jenis event:** `session.started`, `tool.requested`, `tool.completed`, `approval.requested`, `approval.resolved`, `approval.auto_resolved`, `agent.notification`, `agent.stopped`, `turn.review_requested`, `checkpoint.created`, `checkpoint.restored`, `session.recap`.
+**Jenis event:** `session.started`, `tool.requested`, `tool.completed`, `approval.requested`, `approval.resolved`, `approval.auto_resolved`, `agent.notification`, `agent.stopped`, `turn.review_requested`, `turn.ai_summary`, `approval.opinion`, `checkpoint.created`, `checkpoint.restored`, `session.recap`.
 
 ### Status approval
 

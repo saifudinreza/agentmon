@@ -37,6 +37,7 @@ export function computePendingApprovals(events: readonly Envelope[], now: Date):
         ...(event.payload.diff !== undefined ? { diff: event.payload.diff } : {}),
         ...(event.payload.diffSummary !== undefined ? { diffSummary: event.payload.diffSummary } : {}),
         ...(event.payload.truncated ? { truncated: true } : {}),
+        ...(event.payload.opinionPending ? { opinionPending: true } : {}),
         requestedAt: event.ts,
         expiresAt: event.payload.expiresAt,
       });

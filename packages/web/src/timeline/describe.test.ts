@@ -114,6 +114,7 @@ describe("describeEvent: setiap jenis event punya tampilan sendiri", () => {
       "agent.notification": { message: "x" },
       "agent.stopped": {},
       "turn.review_requested": { turnId: "t", files: ["a"] },
+      "approval.opinion": { approvalId: "a", generatedBy: "ai", status: "failed", model: "haiku", durationMs: 1 },
       "turn.ai_summary": { turnId: "t", generatedBy: "ai", summary: "Ringkasan.", groups: [] },
       "checkpoint.created": { checkpointId: "c" },
       "checkpoint.restored": { checkpointId: "c" },
