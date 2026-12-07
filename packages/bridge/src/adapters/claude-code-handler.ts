@@ -45,6 +45,7 @@ import type { ApprovalOutcome } from "../approvals";
 // izin, panel kontrol), HookHandler = bentuk fungsi penangan yang diminta server.
 import { computeToolDiff, type ToolDiffInput } from "../diff";
 import { composePartial, partialNotice } from "../diff/partial";
+import { DEFAULT_REVIEW_WINDOW_MS, type TurnReviews } from "../turn-review";
 import { assessRisk, type AssessInput } from "../risk";
 import { summarizeDiff } from "../control";
 import { buildDiffSummary } from "../diff-summary";
@@ -137,6 +138,13 @@ export type ClaudeCodeHandlerOptions = {
   policy?: PolicyHook;
   /** Catatan "sesi ini sudah mengubah proyek" (dasar scriptsChanged). Bawaan: dalam memori; daemon memakai versi disk yang tahan restart. */
   sessionFlags?: SessionFlags;
+  /**
+   * Review per giliran (#041): setelah agent selesai (Stop) dan ada berkas yang berubah, rekap dikirim ke HP dan hook DITAHAN sebentar
+   * menunggu umpan balik; bila datang, agent melanjutkan pekerjaan. Tanpa ini, rekap per giliran tidak ada.
+   */
+  turnReviews?: TurnReviews;
+  /** Lama menunggu umpan balik (ms). 0 = rekap dikirim tetapi hook tidak ditahan. Bawaan DEFAULT_REVIEW_WINDOW_MS. */
+  turnReviewWindowMs?: number;
   registerEmitter?: (emit: (type: EventType, payload: Record<string, unknown>, sessionId: string) => void) => void;
 };
 
@@ -219,6 +227,22 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     }
     return entry;
   };
+  // CATATAN GILIRAN (#041): sejak Stop terakhir. Dipakai rekap per giliran; direset tiap Stop.
+  type TurnStats = { startedMs: number; files: Set<string>; rejected: number; autoApproved: number; checkpointId?: string };
+  const turns = new Map<string, TurnStats>();
+  const turnOf = (sessionId: string): TurnStats => {
+    let entry = turns.get(sessionId);
+    if (!entry) {
+      entry = { startedMs: now().getTime(), files: new Set(), rejected: 0, autoApproved: 0 };
+      turns.set(sessionId, entry);
+      if (turns.size > maxTracked) {
+        const oldest = turns.keys().next().value;
+        if (oldest !== undefined) turns.delete(oldest);
+      }
+    }
+    return entry;
+  };
+  const reviewWindowMs = options.turnReviewWindowMs ?? DEFAULT_REVIEW_WINDOW_MS;
   // Sesi yang baru saja berakhir: SessionEnd yang terkirim dua kali tidak menghasilkan dua rekap.
   const recentlyEnded = new Set<string>();
 
@@ -342,6 +366,9 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
       if (result.ok) {
         context.logger.info(`checkpoint ${result.id} dibuat dalam ${result.durationMs} ms (alat=${toolName})`);
         emitOwn("checkpoint.created", { checkpointId: result.id }, sessionId, context);
+        // Titik awal giliran = keadaan sebelum perubahan PERTAMA sejak Stop terakhir (dasar diff gabungan dan rollback dari rekap).
+        const turn = turnOf(sessionId);
+        turn.checkpointId ??= result.id;
         return true;
       }
       context.logger.info(`checkpoint tidak dibuat (${result.reason}): ${result.message}`);
@@ -424,6 +451,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
       }
       emitOwn("approval.auto_resolved", { approvalId: newId(), toolName, status: "auto_approved", policy: { action: "allow", ruleId: decision.ruleId }, risk: decision.risk, ...(target ? { summary: target } : {}) }, sessionId, context);
       session.autoApproved += 1;
+      turnOf(sessionId).autoApproved += 1;
       if (isFileTool) {
         for (const key of ["file_path", "notebook_path"]) {
           const value = candidate.toolInput[key];
@@ -437,6 +465,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     // deny
     emitOwn("approval.auto_resolved", { approvalId: newId(), toolName, status: "auto_denied", policy: { action: "deny", ruleId: decision.ruleId }, risk: decision.risk, ...(target ? { summary: target } : {}) }, sessionId, context);
     session.rejected += 1;
+    turnOf(sessionId).rejected += 1;
     logger.info(`ditolak otomatis alat=${toolName} aturan=${decision.ruleId ?? "-"}`);
     return { response: toClaudeDecision("PreToolUse", { status: "denied", comment: decision.reason ?? "Ditolak otomatis oleh aturan AgentMon." }) };
   };
@@ -530,7 +559,10 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
 
     // Bahan rekap sesi: yang ditolak dihitung, yang disetujui dicatat berkasnya.
     const recap = statsOf(hold.sessionId, now().getTime());
-    if (outcome.status === "denied") recap.rejected += 1;
+    if (outcome.status === "denied") {
+      recap.rejected += 1;
+      turnOf(hold.sessionId).rejected += 1;
+    }
     if (outcome.status === "approved" || outcome.status === "partially_approved") {
       for (const key of ["file_path", "notebook_path"]) {
         const value = hold.toolInput[key];
@@ -544,6 +576,49 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     const response = outcome.status === "partially_approved" ? await partialResponse(hold, diff, outcome, logger) : toClaudeDecision(hold.point, outcome);
     if (response === undefined && hold.point === "PreToolUse") markReleased(hold);
     return response;
+  };
+
+  // REVIEW PER GILIRAN (#041): dipanggil setelah event agent.stopped terkirim. Mengembalikan jawaban untuk Claude Code
+  // (`decision: "block"` membuat agent MELANJUTKAN) atau undefined (agent berhenti seperti biasa).
+  //   - Tidak ada berkas yang berubah sejak Stop terakhir: tidak ada rekap, tidak ada penahanan.
+  //   - `stop_hook_active: true` berarti Stop ini akibat umpan balik sebelumnya: rekap informasi saja, TIDAK ditahan (pencegah loop).
+  //     Sesi yang baru dilanjutkan lewat umpan balik juga tidak dibuka jendela lagi (pengaman kedua di turn-review.ts).
+  //   - Menahan hook hanya bila penahanan menyala dan ada HP yang bisa menjawab; kalau tidak, terminal tidak diganggu sama sekali.
+  const reviewTurn = async (input: HookInput, context: HookContext): Promise<HookResponse> => {
+    const reviews = options.turnReviews;
+    const sessionId = typeof input.session_id === "string" ? input.session_id : "";
+    if (!sessionId) return undefined;
+    const turn = turns.get(sessionId);
+    turns.delete(sessionId); // giliran berikutnya mulai dari nol, apa pun yang terjadi di bawah
+    if (!turn || turn.files.size === 0) return undefined;
+    const active = (input as Record<string, unknown>).stop_hook_active;
+    if (active === false) reviews?.resetSession(sessionId); // Stop yang bukan akibat umpan balik = giliran baru dari pengguna
+    const files = [...turn.files];
+    const cwd = typeof input.cwd === "string" ? input.cwd : "";
+    const mayWait = reviews !== undefined && reviewWindowMs > 0 && active !== true && reviews.canOpenWindow(sessionId) && context.control.canHold();
+    const record = reviews?.open({ sessionId, cwd, files, ...(turn.checkpointId ? { checkpointId: turn.checkpointId } : {}) });
+    emitOwn(
+      "turn.review_requested",
+      {
+        turnId: record?.turnId ?? newId(),
+        files,
+        durationMs: Math.max(0, now().getTime() - turn.startedMs),
+        rejected: turn.rejected,
+        autoApproved: turn.autoApproved,
+        ...(turn.checkpointId ? { checkpointId: turn.checkpointId } : {}),
+        awaitingFeedback: mayWait,
+        ...(mayWait ? { windowSeconds: Math.max(1, Math.round(reviewWindowMs / 1000)) } : {}),
+      },
+      sessionId,
+      context,
+    );
+    if (!mayWait || !record || !reviews) return undefined;
+    context.logger.info(`rekap giliran: menunggu umpan balik dari HP sampai ${Math.round(reviewWindowMs / 1000)} detik`);
+    const feedback = await reviews.wait(record.turnId, reviewWindowMs);
+    if (feedback === undefined) return undefined;
+    context.logger.info("umpan balik giliran diterima: agent diminta melanjutkan");
+    // Kutipan dari pengguna, bukan perintah dari sistem: agent diberi tahu sumbernya.
+    return { decision: "block", reason: `Pengguna meninjau perubahan giliran ini lewat AgentMon dan meminta perbaikan. Umpan balik pengguna:\n"""\n${feedback}\n"""\nLanjutkan memperbaikinya sesuai umpan balik itu.` };
   };
 
   // Ini fungsi yang akan dipanggil server untuk SETIAP hook masuk.
@@ -562,6 +637,21 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     // Kegagalan apa pun di sini tidak boleh sampai ke agent. Server sudah menjawab {} bila
     // penangan melempar error, tetapi menangkapnya di sini membuat catatannya lebih jelas.
     try {
+      // Aktivitas lain dari sesi yang sedang ditunggu (agent atau pengguna bergerak) menutup jendela umpan balik: terminal tidak boleh terasa macet.
+      const activeSession = typeof input.session_id === "string" ? input.session_id : undefined;
+      if (activeSession && input.hook_event_name !== "Stop") options.turnReviews?.release(activeSession);
+      // Berkas yang BENAR-BENAR berubah pada giliran ini: alat pengubah berkas yang selesai dijalankan.
+      if (activeSession && input.hook_event_name === "PostToolUse") {
+        const toolName = (input as Record<string, unknown>).tool_name;
+        const toolInput = (input as Record<string, unknown>).tool_input as Record<string, unknown> | undefined;
+        if (typeof toolName === "string" && FILE_MUTATING_TOOLS.has(toolName) && toolInput) {
+          const turn = turnOf(activeSession);
+          for (const key of ["file_path", "notebook_path"]) {
+            const value = toolInput[key];
+            if (typeof value === "string" && value.trim() !== "" && value.length <= 1000 && turn.files.size < MAX_RECAP_FILES) turn.files.add(value);
+          }
+        }
+      }
       // MINTA PENERJEMAH bekerja. Parameter kedua adalah "callback" yang dipanggil penerjemah
       // hanya bila butuh stempel (lihat stampFor di atas).
       const result = mapClaudeCodeHook(input, stampFor(context));
@@ -619,6 +709,12 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
         // Sengaja tidak dipakai (UserPromptSubmit). Tidak perlu apa-apa.
         case "ignored":
           break;
+      }
+
+      // Agent selesai satu giliran: rekap dan (bila ada HP) kesempatan memberi umpan balik.
+      if (input.hook_event_name === "Stop") {
+        const review = await reviewTurn(input, context);
+        if (review) return review;
       }
 
       const checkpoint = await takeCheckpoint(input as Record<string, unknown>, context);

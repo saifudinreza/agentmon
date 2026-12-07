@@ -249,3 +249,13 @@ Implementasi: `packages/bridge/src/diff/partial.ts`, dipanggil dari `claude-code
 6. **Cadangan.** Yang tidak bisa disusun aman (akhir baris campuran, perubahan enter di ujung berkas lewat Edit, verifikasi gagal) ditolak utuh dengan komentar per hunk.
 
 Belum teruji pada Claude Code sungguhan: perilaku `Edit` pada berkas CRLF (teks pencarian disusun dengan LF seperti perhitungan diff) dan apakah Claude benar-benar memperbaiki sesuai komentar. Keduanya perlu uji tangan sebelum fitur ini dianggap selesai.
+
+## 9. Review per giliran lewat `Stop` (issue 041)
+
+Saat agent selesai satu giliran dan ada berkas yang BENAR-BENAR berubah (alat pengubah berkas yang selesai dijalankan, dilihat dari `PostToolUse`), daemon mengirim event `turn.review_requested` berisi rekap (berkas, lama, yang ditolak, yang disetujui otomatis, dan checkpoint awal giliran). Giliran tanpa perubahan berkas tidak menghasilkan rekap. Bila penahanan menyala dan ada HP yang bisa menjawab, hook `Stop` DITAHAN sampai 30 detik (`AGENTMON_TURN_REVIEW_SECONDS`, paling lama 40, `0` = tidak menahan) menunggu `turn.feedback` dari HP. Bila umpan balik datang, `Stop` dijawab `{"decision":"block","reason":...}` sehingga agent melanjutkan; teks pengguna dikutip dan diberi tahu sumbernya. Bila tidak, `Stop` dijawab kosong dan agent berhenti seperti biasa.
+
+**Mencegah loop.** (1) `Stop` dengan `stop_hook_active: true` (akibat umpan balik sebelumnya) hanya mengirim rekap informasi dan tidak menahan. (2) Pengaman terpisah di daemon: sesi yang baru dilanjutkan lewat umpan balik tidak dibuka jendela lagi sampai ada `Stop` dengan `stop_hook_active: false`, jadi loop tidak bergantung pada tanda dari Claude Code. (3) Satu jendela menerima satu umpan balik.
+
+**Agar terminal tidak terasa macet.** Jendela ditahan hanya bila ada HP yang tersambung; aktivitas lain dari sesi yang sama (hook apa pun) menutup jendela seketika; batas hook `Stop` di konfigurasi dibuat 45 detik (lebih panjang dari jendela, supaya daemon yang mengakhiri penantian). Konfigurasi lama (10 detik) perlu dipasang ulang dengan `setup` supaya penantian tidak diputus Claude Code. **Belum diuji dengan Claude Code sungguhan:** percobaan 08 mencatat UI menampilkan pemberitahuan "Stop hook error" saat `Stop` memakai `block`, dan seberapa terasa menunggu 30 detik di terminal belum diukur.
+
+**Diff gabungan.** HP meminta `turn.diff` untuk satu berkas; daemon membandingkan isi berkas pada checkpoint awal giliran dengan isinya sekarang. Hanya berkas yang tercatat di giliran itu dan berada di dalam repo checkpoint yang bisa diminta. Rekap berisi `checkpointId` yang membuka layar rollback yang sudah ada.

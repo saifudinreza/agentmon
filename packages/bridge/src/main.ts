@@ -3,6 +3,7 @@
 import { createClaudeCodeHandler } from "./adapters/claude-code-handler";
 import { createCheckpointService, type CheckpointService } from "./checkpoint";
 import { createRollbackService } from "./rollback";
+import { createTurnReviews, DEFAULT_REVIEW_WINDOW_MS } from "./turn-review";
 import { createSessionActivity } from "./session-activity";
 import { DaemonAlreadyRunningError, DEFAULT_PORT, startDaemon, type RunningDaemon } from "./daemon";
 import { join } from "node:path";
@@ -55,6 +56,10 @@ async function main() {
       const logger = createLogger(paths(agentmonHome()).log);
       checkpoints = createCheckpointService({ registryFile: join(agentmonHome(), "checkpoints.json"), log: (message) => logger.info(message) });
     }
+    // Review per giliran (#041): umpan balik dari HP setelah agent selesai, dan diff gabungan dari checkpoint. AGENTMON_TURN_REVIEW_SECONDS=0 mematikan penantian
+    // (rekap tetap dikirim); paling lama 40 detik karena hook Stop dibatasi 45 detik oleh konfigurasi.
+    const turnReviewSeconds = Math.min(40, Math.max(0, Number.isFinite(Number(process.env.AGENTMON_TURN_REVIEW_SECONDS ?? "")) && process.env.AGENTMON_TURN_REVIEW_SECONDS ? Number(process.env.AGENTMON_TURN_REVIEW_SECONDS) : DEFAULT_REVIEW_WINDOW_MS / 1000));
+    const turnReviews = createTurnReviews({ ...(checkpoints ? { checkpoints } : {}), log: (message) => createLogger(paths(agentmonHome()).log).info(message) });
     const ref: { daemon?: RunningDaemon } = {};
     let emitOwnEvent: ((type: EventType, payload: Record<string, unknown>, sessionId: string) => void) | undefined;
     const rollback = checkpoints
@@ -101,6 +106,8 @@ async function main() {
       onHook: createClaudeCodeHandler({
         policy,
         sessionFlags,
+        turnReviews,
+        turnReviewWindowMs: Math.round(turnReviewSeconds * 1000),
         // Checkpoint git sebelum alat pengubah berkas. Matikan dengan AGENTMON_CHECKPOINT=0.
         ...(checkpoints ? { checkpoint: (cwd: string, sessionId: string) => (checkpoints as CheckpointService).create(cwd, { sessionId }) } : {}),
         // Perintah baru dari pengguna ke agent berarti agent mulai bekerja walau belum ada event alat.
@@ -139,7 +146,7 @@ async function main() {
           // Keputusan dari HP diserahkan ke approval engine yang sama dengan perintah `approve` dan `deny`.
           decide: (input) => daemon.approvals.decide(input),
           // Perintah lain dari HP: aturan policy (#038) dan rollback; tanpa checkpoint, perintah rollback diabaikan.
-          onCommand: async (body: Record<string, unknown>, _deviceId: string, meta: { signed: boolean }) => (await policyRemote.handle(body, meta)) ?? (rollback ? await rollback.handle(body) : undefined),
+          onCommand: async (body: Record<string, unknown>, _deviceId: string, meta: { signed: boolean }) => (await policyRemote.handle(body, meta)) ?? (await turnReviews.handle(body)) ?? (rollback ? await rollback.handle(body) : undefined),
           logger: createLogger(paths(daemon.home).log),
           // Sambungan tanpa enkripsi ke host selain komputer ini ditolak kecuali dinyalakan dengan sadar.
           allowInsecure: process.env.AGENTMON_RELAY_INSECURE === "1",

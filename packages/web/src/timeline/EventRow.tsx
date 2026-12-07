@@ -3,6 +3,7 @@ import { memo, useMemo, useState } from "react";
 import { useI18n } from "../i18n/react";
 import { describeEvent, type Tone } from "./describe";
 import { rollbackPath } from "../rollback/RollbackScreen";
+import { reviewOf, turnPath } from "../turn/TurnScreen";
 import { Link } from "../ui/Link";
 import { formatClock } from "./format";
 
@@ -25,6 +26,7 @@ export const EventRow = memo(function EventRow({ event }: { event: Envelope }) {
   const view = useMemo(() => describeEvent(event), [event]);
   // Jalur berkas diringkas di daftar; mengetuk barisnya menampilkan jalur lengkap.
   const [expanded, setExpanded] = useState(false);
+  const turnId = useMemo(() => reviewOf(event)?.payload.turnId, [event]);
   // Titik simpan: tawarkan "Kembalikan ke sini".
   const rawId = event.type === "checkpoint.created" ? (event.payload as { checkpointId?: unknown }).checkpointId : undefined;
   const checkpointId = typeof rawId === "string" && rawId !== "" ? rawId : undefined;
@@ -50,6 +52,11 @@ export const EventRow = memo(function EventRow({ event }: { event: Envelope }) {
       {undoId ? (
         <Link to={rollbackPath(event.machineId, undoId)} className="mt-1 inline-flex min-h-11 items-center text-sm underline">
           {t("rollback.undo")}
+        </Link>
+      ) : null}
+      {turnId ? (
+        <Link to={turnPath(event.machineId, event.sessionId, turnId)} className="mt-1 inline-flex min-h-11 items-center text-sm underline">
+          {t("turn.link")}
         </Link>
       ) : null}
       {checkpointId ? (

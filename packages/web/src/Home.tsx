@@ -19,6 +19,7 @@ import { navigate, usePath } from "./router";
 import { formatWhen } from "./timeline/format";
 import { sessionState } from "./timeline/status";
 import { TimelineScreen } from "./timeline/TimelineScreen";
+import { TurnScreen } from "./turn/TurnScreen";
 import { Heading } from "./ui/Heading";
 import { Link } from "./ui/Link";
 
@@ -208,6 +209,17 @@ function parseRollbackPath(path: string): { machineId: string; checkpointId: str
   }
 }
 
+// Alamat /t/<laptop>/<sesi>/<giliran> menjadi layar review per giliran.
+function parseTurnPath(path: string): { machineId: string; sessionId: string; turnId: string } | undefined {
+  const match = /^\/t\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(path);
+  if (!match) return undefined;
+  try {
+    return { machineId: decodeURIComponent(match[1] as string), sessionId: decodeURIComponent(match[2] as string), turnId: decodeURIComponent(match[3] as string) };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Memilih layar menurut alamat. */
 export function Routes() {
   const path = usePath();
@@ -227,6 +239,8 @@ export function Routes() {
   if (policy) return <PolicyScreen key={`p/${policy.machineId}`} {...policy} focusHeading={focusHeading} />;
   const rollback = parseRollbackPath(path);
   if (rollback) return <RollbackScreen key={`r/${rollback.machineId}/${rollback.checkpointId}`} {...rollback} focusHeading={focusHeading} />;
+  const turn = parseTurnPath(path);
+  if (turn) return <TurnScreen key={`t/${turn.machineId}/${turn.sessionId}/${turn.turnId}`} {...turn} focusHeading={focusHeading} />;
   const timeline = parseTimelinePath(path);
   if (timeline) return <TimelineScreen key={`s/${timeline.machineId}/${timeline.sessionId}`} {...timeline} focusHeading={focusHeading} />;
   return <Home key="home" focusHeading={focusHeading} />;

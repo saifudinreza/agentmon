@@ -39,6 +39,10 @@ export const DEFAULT_HOOK_TIMEOUT_SECONDS = 600;
 // selama batas waktu hook, jadi untuk event ini dibuat pendek.
 export const DEFAULT_OBSERVE_TIMEOUT_SECONDS = 10;
 
+// Stop menunggu sebentar umpan balik dari HP (review per giliran, #041). Batasnya harus LEBIH PANJANG dari jendela tunggu daemon
+// (bawaan 30 detik, paling lama 40) supaya daemon yang mengakhiri penantian, bukan Claude Code yang memutus hook dengan galat.
+export const DEFAULT_STOP_TIMEOUT_SECONDS = 45;
+
 export type HookConfigOptions = {
   port?: number;
   token: string;
@@ -46,6 +50,8 @@ export type HookConfigOptions = {
   timeoutSeconds?: number;
   // Batas tunggu event pengamatan (semua event lainnya).
   observeTimeoutSeconds?: number;
+  // Batas tunggu Stop (menunggu umpan balik giliran dari HP).
+  stopTimeoutSeconds?: number;
 };
 
 type HttpHook = {
@@ -67,7 +73,8 @@ export function buildClaudeHookSettings(options: HookConfigOptions): ClaudeHookS
   // Salah isi di sini akan menghasilkan hook yang gagal diam-diam, jadi ditolak sejak awal.
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Port tidak valid: ${port}`);
   if (!isValidToken(options.token)) throw new Error("Token harus 64 karakter heksadesimal");
-  for (const value of [timeout, observeTimeout]) {
+  const stopTimeout = options.stopTimeoutSeconds ?? DEFAULT_STOP_TIMEOUT_SECONDS;
+  for (const value of [timeout, observeTimeout, stopTimeout]) {
     if (!Number.isInteger(value) || value < 1) throw new Error(`Batas waktu tidak valid: ${value}`);
   }
 
@@ -79,7 +86,7 @@ export function buildClaudeHookSettings(options: HookConfigOptions): ClaudeHookS
     type: "http",
     url: `http://127.0.0.1:${port}/hook`,
     headers: { Authorization: `Bearer ${options.token}` },
-    timeout: (DECISION_EVENTS as readonly string[]).includes(event) ? timeout : observeTimeout,
+    timeout: (DECISION_EVENTS as readonly string[]).includes(event) ? timeout : event === "Stop" ? stopTimeout : observeTimeout,
   });
 
   const hooks = Object.fromEntries(HOOK_EVENTS.map((event) => [event, [{ hooks: [handlerFor(event)] }]]));

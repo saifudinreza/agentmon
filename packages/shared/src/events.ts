@@ -139,6 +139,13 @@ export const eventPayloads = {
   "turn.review_requested": z.object({
     turnId: nonEmpty,
     files: z.array(nonEmpty), // daftar file yang berubah
+    // Rekap giliran (#041). Semua opsional supaya event lama tetap sah.
+    durationMs: z.int().nonnegative().optional(), // lama giliran ini
+    rejected: z.int().nonnegative().optional(), // aksi yang ditolak pada giliran ini
+    autoApproved: z.int().nonnegative().optional(), // aksi yang disetujui otomatis pada giliran ini
+    checkpointId: z.string().optional(), // keadaan SEBELUM perubahan pertama giliran ini (dasar diff gabungan dan rollback)
+    awaitingFeedback: z.boolean().optional(), // laptop sedang menunggu umpan balik dari HP (sebentar)
+    windowSeconds: z.int().positive().optional(), // berapa lama laptop menunggu
   }),
   // Titik simpan (checkpoint) dibuat sebelum agent mengubah file.
   "checkpoint.created": z.object({

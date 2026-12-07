@@ -273,7 +273,37 @@ export function createCheckpointService(options: CheckpointOptions = {}) {
     return registry.get(id);
   }
 
-  return { create, lookup };
+  /**
+   * Isi satu berkas pada saat checkpoint (untuk diff gabungan per giliran, #041). `relPath` relatif terhadap akar repo dengan
+   * pemisah "/". Tidak pernah melempar.
+   *   missing = berkas belum ada saat checkpoint (jadi berkas baru); unknown = checkpoint tidak dikenal laptop.
+   */
+  async function readFileAt(id: string, relPath: string, maxBytes = 1024 * 1024): Promise<ReadAtResult> {
+    const entry = registry.get(id);
+    if (!entry) return { kind: "unknown" };
+    try {
+      return await withGit(timeoutMs, async (run) => {
+        const spec = `${CHECKPOINT_NAMESPACE}${id}:${relPath}`;
+        const type = await run(["cat-file", "-t", spec], entry.root);
+        if (!type.ok) return type.timedOut ? ({ kind: "failed" } as const) : ({ kind: "missing" } as const);
+        if (type.stdout.trim() !== "blob") return { kind: "missing" } as const;
+        const size = await run(["cat-file", "-s", spec], entry.root);
+        if (!size.ok) return { kind: "failed" } as const;
+        if (Number(size.stdout.trim()) > maxBytes) return { kind: "too_large" } as const;
+        const body = await run(["cat-file", "blob", spec], entry.root);
+        if (!body.ok) return { kind: "failed" } as const;
+        // Git mengeluarkan byte apa adanya; teks yang bukan UTF-8 sah (atau memuat NUL) dianggap biner.
+        if (body.stdout.includes(" ") || body.stdout.includes("�")) return { kind: "binary" } as const;
+        return { kind: "text", text: body.stdout } as const;
+      });
+    } catch {
+      return { kind: "failed" };
+    }
+  }
+
+  return { create, lookup, readFileAt };
 }
+
+export type ReadAtResult = { kind: "text"; text: string } | { kind: "missing" } | { kind: "binary" } | { kind: "too_large" } | { kind: "unknown" } | { kind: "failed" };
 
 export type CheckpointService = ReturnType<typeof createCheckpointService>;
