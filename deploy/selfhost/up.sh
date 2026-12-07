@@ -7,7 +7,8 @@ cd "$(dirname "$0")"
 command -v docker >/dev/null 2>&1 || { echo "Docker belum terpasang: https://docs.docker.com/engine/install/" >&2; exit 1; }
 docker compose version >/dev/null 2>&1 || { echo "Butuh Docker Compose v2 (perintah 'docker compose')." >&2; exit 1; }
 
-domain="${1:-}"
+# Browser mengirim origin berhuruf kecil, jadi domain disimpan huruf kecil.
+domain=$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z')
 if [ -f .env ]; then
   saved=$(sed -n 's/^DOMAIN=//p' .env)
   if [ -n "$domain" ] && [ "$domain" != "$saved" ]; then
