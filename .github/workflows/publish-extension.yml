@@ -1,0 +1,43 @@
+name: Publikasi extension
+
+# Dijalankan dengan tag `extension-v<versi>` (mis. extension-v0.1.0) atau manual. Tanpa rahasia (VSCE_PAT / OVSX_PAT) langkah
+# publikasinya dilewati dan hanya paket .vsix yang dibuat dan diunggah sebagai artefak. Cara menyiapkan publisher: docs/extension.md.
+on:
+  push:
+    tags: ["extension-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter agentmon-vscode test
+      - run: pnpm --filter agentmon-vscode build
+      - name: Paket .vsix
+        working-directory: packages/extension
+        run: npx -y @vscode/vsce@4.1.1 package --no-dependencies --skip-license --allow-missing-repository --out agentmon.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentmon-vsix
+          path: packages/extension/agentmon.vsix
+      - name: Publikasi ke VS Code Marketplace
+        if: ${{ env.VSCE_PAT != '' }}
+        working-directory: packages/extension
+        run: npx -y @vscode/vsce@4.1.1 publish --packagePath agentmon.vsix --pat "$VSCE_PAT"
+      - name: Publikasi ke Open VSX
+        if: ${{ env.OVSX_PAT != '' }}
+        working-directory: packages/extension
+        run: npx -y ovsx@1.4.0 publish agentmon.vsix --pat "$OVSX_PAT"
