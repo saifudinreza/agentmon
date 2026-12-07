@@ -2,6 +2,7 @@
 // FILE INI: TEST sisi HP untuk E2E (issue #033 bagian C). Berjalan di lingkungan Node, bukan jsdom: jsdom memakai kelas Uint8Array yang berbeda
 // dari milik Node dan libsodium menolaknya; di browser sungguhan tidak ada masalah itu.
 // "Laptop" disimulasikan dengan pustaka kripto yang SAMA, jadi yang diuji adalah kontrak kawat yang sama dengan yang akan dipakai daemon.
+import { gzipSync } from "fflate";
 import {
   approvalHash,
   fromB64,
@@ -53,8 +54,8 @@ function makeLaptop(machineId = "m1") {
     sign,
     kx,
     dataKey,
-    event(type: string, payload: Record<string, unknown>, extra: { sessionId?: string; kid?: number; key?: Uint8Array; signWith?: Uint8Array } = {}): { envelope: Envelope; plaintext: Uint8Array } {
-      const plaintext = utf8(JSON.stringify(payload));
+    event(type: string, payload: Record<string, unknown>, extra: { sessionId?: string; kid?: number; key?: Uint8Array; signWith?: Uint8Array; gzip?: boolean } = {}): { envelope: Envelope; plaintext: Uint8Array } {
+      const plaintext = extra.gzip ? gzipSync(utf8(JSON.stringify(payload))) : utf8(JSON.stringify(payload));
       const approvalId = type === "approval.requested" ? (payload.approvalId as string) : undefined;
       const expiresAt = type === "approval.requested" ? (payload.expiresAt as string) : undefined;
       const base = { v: 1, id: crypto.randomUUID(), machineId, sessionId: extra.sessionId ?? "s1", seq: seq++, ts: NOW, agent: "claude-code", type };
@@ -166,6 +167,15 @@ describe("gerbang: event masuk", () => {
     const opened = gate.open(envelope, true)!;
     expect(opened.payload).toEqual({ toolName: "Write", toolInput: { file_path: "a.ts" } });
     expect(opened.id).toBe(envelope.id);
+  });
+
+  test("isi yang dikompres laptop dibuka seperti biasa, dan izinnya tetap bisa diputuskan (#054)", async () => {
+    const laptop = makeLaptop();
+    const gate = createGate(s, await pairedKeyring(laptop));
+    const payload = requested("a1", { toolInput: { command: "x".repeat(3000) } });
+    const { envelope } = laptop.event("approval.requested", payload, { gzip: true });
+    expect(gate.open(envelope, true)?.payload).toEqual(payload);
+    expect(gate.sealCommand("m1", { type: "approval.decision", approvalId: "a1", decision: "approve", commandId: "c1" }).ok).toBe(true);
   });
 
   test("event POLOS dari laptop E2E DITOLAK walau terlihat sah (penurunan versi), dan dihitung", async () => {

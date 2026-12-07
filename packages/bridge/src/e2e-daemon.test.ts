@@ -5,6 +5,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import type { Envelope } from "@agentmon/shared";
 import {
   approvalHash,
@@ -85,6 +86,22 @@ describe("seal (event keluar)", () => {
     const envelope = { v: 1, id: event.id, machineId: MACHINE, sessionId: "sesi-1", seq: event.seq, ts: event.ts, agent: "claude-code", type: "approval.requested", approvalId: approvalId as string, expiresAt: expiresAt as string };
     const opened = openEvent(s, { payload: base.payload, envelope, expectedMachineId: MACHINE, dataKeys: (kid) => (kid === 1 ? ctx.dataKey : undefined), signPublicKey: ctx.laptopSign });
     expect(JSON.parse(new TextDecoder().decode(opened.plaintext))).toMatchObject({ tool: "Bash", command: "rm -rf /" });
+  });
+
+  test("isi besar dikompres sebelum disegel; yang menyentuh berkas sensitif tidak (#054)", () => {
+    const ctx = setup();
+    const open = (payload: Record<string, unknown>) => {
+      const sealed = ctx.daemon.seal(approvalEvent(payload, { type: "tool.requested" }));
+      const { payload: box, ...envelope } = sealed as unknown as Record<string, unknown>;
+      const opened = openEvent(s, { payload: box, envelope: envelope as never, expectedMachineId: MACHINE, dataKeys: () => ctx.dataKey, signPublicKey: ctx.laptopSign });
+      return { size: JSON.stringify(box).length, plaintext: opened.plaintext };
+    };
+    const content = "const baris = 1;\n".repeat(500);
+    const packed = open({ content });
+    expect(packed.size).toBeLessThan(content.length / 4);
+    expect(JSON.parse(gunzipSync(packed.plaintext).toString("utf8"))).toEqual({ content });
+    const sensitive = open({ content, diff: { sensitive: [{ code: "env" }] } });
+    expect(sensitive.size).toBeGreaterThan(content.length);
   });
 
   test("event biasa tidak membawa approvalId dan expiresAt", () => {

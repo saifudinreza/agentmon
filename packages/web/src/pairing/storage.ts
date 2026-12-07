@@ -13,6 +13,7 @@
 // Data dibaca dengan SANGAT hati-hati: isinya bisa rusak, berasal dari versi lama, atau diubah orang
 // lain di perangkat itu. Bentuk yang tidak dikenal dianggap kosong, bukan membuat aplikasi gagal.
 import { z } from "zod";
+import { clearOfflineCache } from "../relay/offline-cache";
 
 export const PAIRINGS_STORAGE_KEY = "agentmon.pairings";
 // Dipancarkan di window setelah pairing berubah, supaya bagian aplikasi lain (sambungan ke relay) membacanya ulang.
@@ -117,6 +118,7 @@ export function removeMachine(storage: WritableStorage | undefined, relayUrl: st
     const existing = findPairing(all, relayUrl);
     if (!existing) return;
     const machines = existing.machines.filter((m) => m.id !== machineId);
+    clearOfflineCache(storage as unknown as Storage, existing.relayUrl);
     const next = machines.length === 0 ? all.filter((p) => p !== existing) : all.map((p) => (p === existing ? { ...existing, machines } : p));
     storage.setItem(PAIRINGS_STORAGE_KEY, JSON.stringify({ v: 1, pairings: next }));
   } catch {
@@ -131,6 +133,7 @@ export function removePairing(storage: WritableStorage | undefined, relayUrl: st
     const all = loadPairings(storage);
     const existing = findPairing(all, relayUrl);
     if (!existing) return;
+    clearOfflineCache(storage as unknown as Storage, existing.relayUrl);
     storage.setItem(PAIRINGS_STORAGE_KEY, JSON.stringify({ v: 1, pairings: all.filter((p) => p !== existing) }));
   } catch {
     // diabaikan

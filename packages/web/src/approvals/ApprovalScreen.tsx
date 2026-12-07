@@ -154,6 +154,10 @@ function useDecisionText(decision: DecisionState | undefined): { text: string; t
   if (!decision) return undefined;
   const status = decision.status ? t(FINAL_LABEL[decision.status]).toLowerCase() : "";
   switch (decision.phase) {
+    case "queued":
+      return { text: t("approval.status.queued"), tone: "warn" };
+    case "stale":
+      return { text: t("approval.status.stale"), tone: "warn" };
     case "sending":
       return { text: t("approval.status.sending"), tone: "info" };
     case "sent":
@@ -193,7 +197,7 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
   const expired = approval ? isExpired(approval, now) : true;
   const inFlight = decision?.phase === "sending" || decision?.phase === "sent";
   const finished = decision !== undefined && decision.phase !== "failed";
-  const canDecide = pending !== undefined && !expired && !inFlight && !finished && resolution === undefined && state.status === "online";
+  const canDecide = pending !== undefined && !expired && !inFlight && !finished && resolution === undefined && state.status !== "revoked";
 
   // Isi yang terpotong tidak boleh disetujui: pengguna tidak melihat semuanya. Menolak tetap bisa.
   const canApprove = canDecide && !approval?.truncated;
@@ -387,6 +391,12 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
         ) : resolution !== undefined ? (
           <p className="rounded-lg bg-surface px-3 py-2 text-sm">{t("approval.resolved", { status: t(FINAL_LABEL[resolution]).toLowerCase() })}</p>
         ) : null}
+        {decision?.phase === "queued" && (
+          <button type="button" onClick={() => entry.store.cancelQueued(machineId, approvalId)} className="mt-2 min-h-11 rounded-lg border border-line bg-surface px-4 text-sm">
+            {t("approval.queue.cancel")}
+          </button>
+        )}
+        {state.status !== "online" && canDecide && <p className="mt-2 text-sm text-muted">{t("approval.queue.hint")}</p>}
         {decision?.phase === "failed" && pending && !expired && (
           <button type="button" onClick={() => entry.store.decide(machineId, approvalId, decision.decision, decision.decision === "deny" ? comment : undefined, decision.hunks)} className="mt-2 min-h-11 rounded-lg border border-line bg-surface px-4 text-sm">
             {t("approval.retry")}
