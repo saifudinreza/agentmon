@@ -40,9 +40,11 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 // Tipe event baku dari paket shared (hanya tipe, tidak ikut jalan di program akhir).
 import type { AgentMonEvent, EventType, FileDiff, Risk } from "@agentmon/shared";
+import type { ApprovalOutcome } from "../approvals";
 // Dari server.ts: HookContext = bekal dari daemon (pencatat log, identitas laptop, buku antrean
 // izin, panel kontrol), HookHandler = bentuk fungsi penangan yang diminta server.
 import { computeToolDiff, type ToolDiffInput } from "../diff";
+import { composePartial, partialNotice } from "../diff/partial";
 import { assessRisk, type AssessInput } from "../risk";
 import { summarizeDiff } from "../control";
 import { buildDiffSummary } from "../diff-summary";
@@ -439,6 +441,42 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     return { response: toClaudeDecision("PreToolUse", { status: "denied", comment: decision.reason ?? "Ditolak otomatis oleh aturan AgentMon." }) };
   };
 
+  // Menerjemahkan keputusan "terima sebagian" menjadi jawaban hook.
+  //   - Berhasil disusun: izinkan dengan input yang sudah disaring, disertai catatan untuk agent (Claude tidak diberi tahu bila inputnya diubah).
+  //   - Berkas atau usulan berubah selama menunggu, atau keputusan tidak pas dengan hunk: TIDAK diterapkan; kembali ke alur izin normal.
+  //   - Tidak bisa disusun dengan aman (alat lain, akhir baris campuran, verifikasi gagal): tolak utuh dengan komentar per hunk (cadangan).
+  const partialResponse = async (hold: HoldCandidate, diff: FileDiff | undefined, outcome: ApprovalOutcome, logger: HookContext["logger"]): Promise<HookResponse> => {
+    if (hold.point !== "PreToolUse" || diff === undefined || outcome.hunks === undefined) {
+      logger.info("terima sebagian tidak bisa diterapkan di sini: kembali ke alur izin normal");
+      return undefined;
+    }
+    try {
+      const plan = await composePartial({ toolName: hold.toolName, toolInput: hold.toolInput, ...(hold.cwd !== undefined ? { cwd: hold.cwd } : {}), original: diff, decisions: outcome.hunks });
+      if (plan.ok) {
+        logger.info(`terima sebagian diterapkan: ${plan.approved} diterima, ${plan.rejected.length} ditolak`);
+        return {
+          hookSpecificOutput: {
+            hookEventName: "PreToolUse",
+            permissionDecision: "allow",
+            updatedInput: plan.updatedInput,
+            additionalContext: partialNotice(diff.path, plan.rejected, { applied: true, approved: plan.approved }),
+          },
+        };
+      }
+      if (plan.reason === "changed" || plan.reason === "invalid_decisions") {
+        logger.info(`terima sebagian tidak diterapkan (${plan.reason}): kembali ke alur izin normal`);
+        return undefined;
+      }
+      logger.info(`terima sebagian tidak bisa disusun (${plan.reason}): ditolak utuh dengan komentar per hunk`);
+      return {
+        hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: partialNotice(diff.path, plan.rejected, { applied: false, approved: 0 }) },
+      };
+    } catch (error) {
+      logger.error(`terima sebagian gagal: ${error instanceof Error ? error.name : "galat"}; kembali ke alur izin normal`);
+      return undefined;
+    }
+  };
+
   // MENAHAN satu aksi sampai ada keputusan, lalu menerjemahkannya jadi jawaban.
   const holdForDecision = async (hold: HoldCandidate, context: HookContext) => {
     const { logger, approvals } = context;
@@ -502,11 +540,9 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
 
     // Bukan keputusan yang bisa diterapkan -> Claude Code akan lanjut ke prompt terminal.
     // Di PreToolUse itu berarti PermissionRequest menyusul; catat supaya tidak ditahan lagi.
-    const response = toClaudeDecision(hold.point, outcome);
+    // Terima sebagian (#039): disusun ulang dari hunk yang diterima. Bila tidak bisa disusun, hasilnya cadangan atau alur izin normal.
+    const response = outcome.status === "partially_approved" ? await partialResponse(hold, diff, outcome, logger) : toClaudeDecision(hold.point, outcome);
     if (response === undefined && hold.point === "PreToolUse") markReleased(hold);
-    if (outcome.status === "partially_approved") {
-      logger.info("terima sebagian belum didukung: kembali ke alur izin normal");
-    }
     return response;
   };
 

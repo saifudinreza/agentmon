@@ -236,3 +236,16 @@ Pembanding: hook `node` sekitar 200 ms per panggilan (bagian 4). Hanya 15 sampel
 
 19 berkas di `packages/bridge/fixtures/claude-code`, sudah dibersihkan dari path dan ID asli:
 `SessionStart`, `UserPromptSubmit`, `Stop`, `Stop.continued`, `SessionEnd`, serta `PreToolUse`, `PermissionRequest`, dan `PostToolUse` untuk alat yang relevan (`Read`, `Write`, `Edit`, `PowerShell`, `Bash`). `PermissionRequest` tidak punya fixture `Read` karena memang tidak muncul.
+
+
+## Terima sebagian (#039)
+Implementasi: `packages/bridge/src/diff/partial.ts`, dipanggil dari `claude-code-handler.ts` saat keputusan `partial` tiba untuk aksi yang ditahan di `PreToolUse`.
+
+1. **Periksa ulang.** Isi berkas dan usulan agent dihitung lagi dengan perhitungan yang sama dengan diff; hunk-nya harus identik dengan yang dilihat pengguna. Beda sedikit pun (berkas atau usulan berubah selama menunggu) berarti keputusan **tidak diterapkan** dan alur izin normal berjalan. Hal yang sama bila keputusan tidak mencakup persis semua hunk.
+2. **Susun isi akhir.** Hunk diterima memakai isi baru, hunk ditolak memakai isi lama; gaya akhir baris dan enter di ujung berkas dipertahankan.
+3. **Susun input baru.** `Write`: `content` = isi akhir. `Edit` dan `MultiEdit`: satu edit sempit yang diberi konteks sampai teks yang dicari tunggal.
+4. **Buktikan.** Edit baru diterapkan dengan aturan Edit yang sama; hasilnya harus persis isi akhir, kalau tidak dibuang (`verify_failed`).
+5. **Beri tahu agent.** Jawaban `allow` membawa `updatedInput` dan `additionalContext` yang menyebut hunk yang ditolak, isinya ringkas, dan komentar pengguna (dibingkai sebagai kutipan, dibersihkan dari karakter kontrol, dipotong 4000 karakter). Tanpa ini Claude mengira seluruh usulannya diterapkan.
+6. **Cadangan.** Yang tidak bisa disusun aman (akhir baris campuran, perubahan enter di ujung berkas lewat Edit, verifikasi gagal) ditolak utuh dengan komentar per hunk.
+
+Belum teruji pada Claude Code sungguhan: perilaku `Edit` pada berkas CRLF (teks pencarian disusun dengan LF seperti perhitungan diff) dan apakah Claude benar-benar memperbaiki sesuai komentar. Keduanya perlu uji tangan sebelum fitur ini dianggap selesai.
