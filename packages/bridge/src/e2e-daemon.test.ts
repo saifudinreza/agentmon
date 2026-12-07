@@ -249,6 +249,70 @@ describe("openCommand (perintah masuk)", () => {
     expect(ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, decision())).ok).toBe(false);
     expect(ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, decision({ decision: "deny" }))).ok).toBe(true);
   });
+
+  // --- #034: keputusan terikat ke SATU permintaan dan isi aksinya ---
+  test("keputusan untuk permintaan lain: bukti (event dan H) milik izin a2 tidak berlaku untuk a1, dan sebaliknya", () => {
+    const ctx = setup();
+    const p1 = { approvalId: "a1", expiresAt: FUTURE, tool: "Bash", command: "ls" };
+    const p2 = { approvalId: "a2", expiresAt: FUTURE, tool: "Bash", command: "rm -rf x" };
+    const e1 = approvalEvent(p1);
+    const e2 = approvalEvent(p2);
+    ctx.daemon.seal(e1);
+    ctx.daemon.seal(e2);
+    const h1 = toB64(s, approvalHash(s, utf8(JSON.stringify(p1))));
+    const h2 = toB64(s, approvalHash(s, utf8(JSON.stringify(p2))));
+    const base = { type: "approval.decision", sessionId: "sesi-1", decision: "allow" };
+    // HP menyetujui a2, tetapi memakai bukti a1 (HP melihat "ls", yang disetujui malah "rm -rf x").
+    expect(ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, { ...base, commandId: "x1", approvalId: "a2", eventId: e1.id, h: h1 })).ok).toBe(false);
+    expect(ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, { ...base, commandId: "x2", approvalId: "a2", eventId: e2.id, h: h1 })).ok).toBe(false);
+    expect(ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, { ...base, commandId: "x3", approvalId: "a1", eventId: e1.id, h: h2 })).ok).toBe(false);
+    // Pasangan yang benar tetap diterima.
+    expect(ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, { ...base, commandId: "x4", approvalId: "a2", eventId: e2.id, h: h2 })).ok).toBe(true);
+  });
+
+  test("masa berlaku hanya menurut JAM LAPTOP: jam HP yang melenceng atau kolom waktu buatan HP tidak mengubah apa pun", () => {
+    let clock = Date.now();
+    const { ctx, decision } = withApproval({ now: () => clock });
+    // Sebelum kedaluwarsa: HP yang jamnya jauh di depan atau di belakang tetap diterima (jam HP tidak dipakai).
+    expect(ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, decision({ ts: "1999-01-01T00:00:00.000Z" }))).ok).toBe(true);
+    // Sesudah kedaluwarsa: HP tidak bisa "memperpanjang" lewat kolom buatannya sendiri.
+    clock += 2 * 3_600_000;
+    const far = new Date(clock + 10 * 3_600_000).toISOString();
+    expect(ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, decision({ expiresAt: far, ts: new Date(clock).toISOString() }))).ok).toBe(false);
+  });
+
+  test("keputusan ditolak tidak pernah menghasilkan persetujuan: tidak ada `command` pada hasil penolakan (tanda tangan palsu, H berbeda, perintah polos, kedaluwarsa)", () => {
+    let clock = Date.now();
+    const { ctx, decision } = withApproval({ now: () => clock });
+    const stranger = generateSignKeyPair(s);
+    const forged = sealSigned(s, ctx.keys.tx, stranger.privateKey, { direction: "command", machineId: MACHINE, deviceId: DEVICE }, utf8(JSON.stringify(decision()))) as unknown as Record<string, unknown>;
+    for (const body of [forged, phoneSeals(ctx, decision({ h: "A".repeat(43) })), { type: "approval.decision", approvalId: "a1", decision: "allow" }]) {
+      const verdict = ctx.daemon.openCommand(DEVICE, body);
+      expect(verdict.ok).toBe(false);
+      expect(verdict).not.toHaveProperty("command");
+    }
+    clock += 2 * 3_600_000; // izin kedaluwarsa menurut jam laptop
+    const expired = ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, decision()));
+    expect(expired.ok).toBe(false);
+    expect(expired).not.toHaveProperty("command");
+  });
+
+  // --- Perintah rollback (#023) memakai pagar tanda tangan dan anti-replay yang sama ---
+  test.each([["rollback.preview"], ["rollback.apply"]])("%s: sah diterima, tetapi diputar ulang, bertanda tangan palsu, atau dari HP dicabut ditolak", async (type) => {
+    const { ctx } = withApproval();
+    const body = { type, commandId: `c-${++n}`, sessionId: "sesi-1", checkpointId: "cp1" };
+    const sealed = phoneSeals(ctx, body);
+    expect(ctx.daemon.openCommand(DEVICE, sealed)).toEqual({ ok: true, command: body });
+    expect(ctx.daemon.openCommand(DEVICE, sealed).ok).toBe(false); // diputar ulang
+
+    const stranger = generateSignKeyPair(s);
+    const forged = sealSigned(s, ctx.keys.tx, stranger.privateKey, { direction: "command", machineId: MACHINE, deviceId: DEVICE }, utf8(JSON.stringify({ ...body, commandId: `c-${++n}` })));
+    expect(ctx.daemon.openCommand(DEVICE, forged as unknown as Record<string, unknown>).ok).toBe(false);
+
+    const fresh = phoneSeals(ctx, { ...body, commandId: `c-${++n}` });
+    await markDeviceRevoked(ctx.home, DEVICE);
+    expect(ctx.daemon.openCommand(DEVICE, fresh)).toEqual({ ok: false });
+  });
 });
 
 describe("sealReply (balasan ke HP)", () => {
