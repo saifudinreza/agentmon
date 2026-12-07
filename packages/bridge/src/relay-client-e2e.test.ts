@@ -165,8 +165,10 @@ describe("klien relay + E2E aktif", () => {
     await vi.waitFor(() => expect(h.decisions).toHaveLength(1));
     const repliesSebelum = h.received.filter((f) => f.kind === "reply").length; // 1 dari perintah pertama
     h.sendCommand(sealed); // diputar ulang
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(h.decisions).toHaveLength(1); // tidak ditambah
-    expect(h.received.filter((f) => f.kind === "reply")).toHaveLength(repliesSebelum); // autentikasi gagal: tanpa balasan baru
+    // Penanda: perintah sah berikutnya diproses berurutan sesudah replay, jadi saat ia selesai, replay pasti sudah ditangani (tanpa tunggu tetap).
+    h.sendCommand(h.phoneCommand({ type: "approval.decision", commandId: "c-penanda", approvalId: "a1", decision: "allow", sessionId: "sesi-1", eventId: event.id, h: hash }));
+    await vi.waitFor(() => expect(h.decisions).toHaveLength(2));
+    expect(h.decisions).toHaveLength(2); // hanya perintah pertama dan penanda; replay tidak ditambah
+    expect(h.received.filter((f) => f.kind === "reply")).toHaveLength(repliesSebelum + 1); // hanya balasan penanda; replay gagal autentikasi: tanpa balasan
   });
 });

@@ -281,8 +281,9 @@ describe("openCommand (perintah masuk)", () => {
     expect(ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, decision({ expiresAt: far, ts: new Date(clock).toISOString() }))).ok).toBe(false);
   });
 
-  test("keputusan ditolak tidak pernah menghasilkan persetujuan: tidak ada `command` pada hasil penolakan (tanda tangan palsu, H berbeda, kedaluwarsa)", () => {
-    const { ctx, decision } = withApproval();
+  test("keputusan ditolak tidak pernah menghasilkan persetujuan: tidak ada `command` pada hasil penolakan (tanda tangan palsu, H berbeda, perintah polos, kedaluwarsa)", () => {
+    let clock = Date.now();
+    const { ctx, decision } = withApproval({ now: () => clock });
     const stranger = generateSignKeyPair(s);
     const forged = sealSigned(s, ctx.keys.tx, stranger.privateKey, { direction: "command", machineId: MACHINE, deviceId: DEVICE }, utf8(JSON.stringify(decision()))) as unknown as Record<string, unknown>;
     for (const body of [forged, phoneSeals(ctx, decision({ h: "A".repeat(43) })), { type: "approval.decision", approvalId: "a1", decision: "allow" }]) {
@@ -290,6 +291,10 @@ describe("openCommand (perintah masuk)", () => {
       expect(verdict.ok).toBe(false);
       expect(verdict).not.toHaveProperty("command");
     }
+    clock += 2 * 3_600_000; // izin kedaluwarsa menurut jam laptop
+    const expired = ctx.daemon.openCommand(DEVICE, phoneSeals(ctx, decision()));
+    expect(expired.ok).toBe(false);
+    expect(expired).not.toHaveProperty("command");
   });
 
   // --- Perintah rollback (#023) memakai pagar tanda tangan dan anti-replay yang sama ---
