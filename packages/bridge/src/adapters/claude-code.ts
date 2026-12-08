@@ -43,6 +43,7 @@ import { CONTRACT_VERSION, eventPayloads, parseEvent, type AgentMonEvent, type E
 // daemon (objek JSON yang punya hook_event_name). Didefinisikan di server.ts.
 // "../server" artinya "file server di folder satu tingkat di atas".
 import type { ApprovalOutcome } from "../approvals";
+import { isReadOnlyCommand } from "../risk/read-only";
 import type { HookInput, HookResponse } from "../server";
 
 // ---- TIPE: bentuk data yang dipakai file ini ------------------------------------------
@@ -345,9 +346,25 @@ export function buildClaudeEvent(
 
 // Alat yang mengubah berkas. Ditahan di PreToolUse (FR-20). Alat yang hanya membaca
 // (Read, Glob, Grep, dan sebagainya) tidak ada di daftar ini, jadi tidak pernah ditahan.
-// Perintah shell (Bash, PowerShell) sengaja TIDAK ada di sini: isinya tidak bisa ditebak dari
-// namanya, dan yang perlu ditahan datang lewat PermissionRequest saat Claude akan bertanya.
+// Perintah shell sengaja TIDAK ada di sini: yang perlu ditahan tergantung isinya (lihat shellNeedsHold).
 export const FILE_MUTATING_TOOLS: ReadonlySet<string> = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
+
+// Alat yang menjalankan perintah shell. Monitor menjalankan perintah di latar dengan Bash.
+export const HOLD_SHELL_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell", "Monitor"]);
+
+/**
+ * Perintah shell yang harus diurus di PreToolUse (issue #144). Di mode `default` Claude Code bertanya sendiri (PermissionRequest).
+ * Di mode lain ia bisa menjalankan perintah tanpa bertanya, jadi semua yang bukan hanya-baca dianggap berisiko mengubah berkas.
+ * Monitor tanpa `command` (sumber WebSocket) tidak menjalankan shell.
+ */
+export function shellNeedsHold(input: HookInput): boolean {
+  const mode = input.permission_mode;
+  if (input.hook_event_name !== "PreToolUse" || mode === undefined || mode === "default") return false;
+  const toolName = text(input.tool_name);
+  if (!toolName || !HOLD_SHELL_TOOLS.has(toolName) || !isRecord(input.tool_input)) return false;
+  if (toolName === "Monitor" && input.tool_input.command === undefined) return false;
+  return !isReadOnlyCommand(input.tool_input.command, toolName === "PowerShell" ? "powershell" : "bash");
+}
 
 // Aksi yang layak ditahan, lengkap dengan titik tahannya.
 export type HoldCandidate = {
@@ -362,7 +379,7 @@ export type HoldCandidate = {
 /**
  * Apakah input hook ini aksi yang harus ditahan? Mengembalikan undefined bila tidak.
  *
- * - PreToolUse: hanya alat pengubah berkas (FILE_MUTATING_TOOLS).
+ * - PreToolUse: alat pengubah berkas (FILE_MUTATING_TOOLS), dan perintah shell bukan hanya-baca di mode selain `default`.
  * - PermissionRequest: semua alat, karena Claude sedang akan bertanya kepada pengguna.
  * - Mode `bypassPermissions`: tidak pernah ditahan. Pengguna sudah memilih agent berjalan
  *   tanpa izin, dan AgentMon hanya memantau (keputusan PRD §18).
@@ -376,7 +393,7 @@ export function holdCandidate(input: HookInput): HoldCandidate | undefined {
   const sessionId = text(input.session_id);
   const toolName = text(input.tool_name);
   if (!sessionId || !toolName) return undefined;
-  if (point === "PreToolUse" && !FILE_MUTATING_TOOLS.has(toolName)) return undefined;
+  if (point === "PreToolUse" && !FILE_MUTATING_TOOLS.has(toolName) && !shellNeedsHold(input)) return undefined;
 
   const toolInput = input.tool_input === undefined ? {} : input.tool_input;
   if (!isRecord(toolInput)) return undefined;
@@ -394,7 +411,8 @@ export function holdCandidate(input: HookInput): HoldCandidate | undefined {
  * karena aturan ask, dan inputnya tidak memberi tahu sebabnya, jadi `allow` di sana bisa menimpa aturan ask milik pengguna.
  *
  * Hanya alat yang memang akan menanyakan izin (shell dan alat pengubah berkas), dan hanya di mode izin `default` dan `acceptEdits`.
- * Mode lain (plan, auto, dontAsk, bypassPermissions) punya aturan sendiri: AgentMon tidak ikut memutuskan (PRD §18).
+ * Mode lain (plan, auto, dontAsk, bypassPermissions) punya aturan sendiri: AgentMon tidak ikut memutuskan (PRD §18). Di mode itu
+ * aturan izinkan hanya dipakai untuk TIDAK menahan perintah shell (lihat handlePolicy), tidak pernah untuk menjawab `allow`.
  */
 export const POLICY_SHELL_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell"]);
 export function policyCandidate(input: HookInput): HoldCandidate | undefined {

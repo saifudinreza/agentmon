@@ -84,13 +84,13 @@ Penangan hook Claude Code (`adapters/claude-code-handler.ts`) bertanya ke policy
 |---|---|
 | Hook **`PreToolUse`** untuk `Bash`, `PowerShell`, atau alat pengubah berkas (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) | Dokumentasi resmi Claude Code menyatakan keputusan `allow` dari hook PreToolUse **tidak menimpa aturan deny atau ask milik pengguna**: aturan deny tetap memblokir dan aturan ask tetap bertanya (*Permissions › Extend permissions with hooks › Precedence among rules, hooks, and mods*). `PermissionRequest` **sengaja tidak dipakai**: hook itu juga muncul karena aturan ask, inputnya tidak memberi tahu sebabnya, dan `allow` di sana bisa menimpa aturan ask milik pengguna |
 | **Penahanan aksi menyala** (`AGENTMON_HOLD=1` atau `autostart install --hold`) dan **tidak dijeda** | Pengguna yang memilih AgentMon ikut menentukan. `pause` berarti AgentMon tidak ikut campur sama sekali |
-| Mode izin agent **`default` atau `acceptEdits`** (atau tidak disebut) | `bypassPermissions`: hanya dipantau (PRD §18). `plan`, `auto`, `dontAsk` dan mode yang belum dikenal punya aturan sendiri; AgentMon tidak ikut memutuskan |
+| Mode izin agent **`default` atau `acceptEdits`** (atau tidak disebut) | `bypassPermissions`: hanya dipantau (PRD §18). `plan`, `auto`, `dontAsk` dan mode yang belum dikenal punya aturan sendiri; AgentMon tidak menjawab `allow` atau `deny` otomatis di sana. Aturan izinkan hanya dipakai untuk **tidak menahan** perintah shell ([daemon.md](daemon.md), #144) |
 | Untuk **izinkan** pada alat pengubah berkas: **checkpoint sudah berhasil dibuat** | Auto-approve tidak boleh tanpa jaring pengaman (Pilar 3). Checkpoint gagal, atau mustahil (folder bukan repo git), berarti ditanyakan seperti biasa dan dicatat di log. Bila pengguna mematikan checkpoint (`AGENTMON_CHECKPOINT=0`), itu pilihan sadar dan edit tetap boleh otomatis |
 
 **Hasil keputusan:**
 - **Izinkan** → jawaban `allow` di `PreToolUse`, event `approval.auto_resolved` (`auto_approved`, dengan aturan penyebab), **tanpa kartu, tanpa `approval.requested`, dan karena itu tanpa notifikasi push** (relay hanya memicu push dari `approval.requested`). Di timeline HP tampil berbeda dari izin yang diputuskan manusia.
 - **Tolak** → jawaban `deny` dengan alasan yang dibaca agent (aturan penyebab, catatan `note` dari aturan Anda yang sudah dibersihkan dari karakter kontrol, dan permintaan untuk tidak menyiasatinya), event `auto_denied`.
-- **Tanya** → tidak ada keputusan di sini; alur normal berjalan (aksi berkas ditahan di `PreToolUse`, perintah shell di `PermissionRequest`).
+- **Tanya** → tidak ada keputusan di sini; alur normal berjalan (aksi berkas ditahan di `PreToolUse`; perintah shell di `PermissionRequest`, atau di `PreToolUse` bila modenya selain `default` dan perintahnya bukan hanya-baca).
 
 **Rekap sesi** (`session.recap`) kini mengisi `autoApproved`, dan penolakan otomatis ikut dihitung di `rejected`.
 

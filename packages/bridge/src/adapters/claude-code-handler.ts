@@ -54,7 +54,7 @@ import type { HookContext, HookHandler, HookInput, HookResponse } from "../serve
 import type { CheckpointResult } from "../checkpoint";
 import type { PolicyHook } from "../policy/runtime";
 import { createMemorySessionFlags, type SessionFlags } from "../policy/session-flags";
-import { buildClaudeEvent, FILE_MUTATING_TOOLS, holdCandidate, mapClaudeCodeHook, policyCandidate, POLICY_SHELL_TOOLS, toClaudeDecision, type HoldCandidate, type Stamp } from "./claude-code";
+import { buildClaudeEvent, FILE_MUTATING_TOOLS, holdCandidate, mapClaudeCodeHook, policyCandidate, POLICY_SHELL_TOOLS, shellNeedsHold, toClaudeDecision, type HoldCandidate, type Stamp } from "./claude-code";
 
 // ---- BATAS UKURAN ISI EVENT ------------------------------------------------------------
 //
@@ -373,14 +373,15 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
   // CHECKPOINT sebelum alat pengubah berkas. Berjalan di PreToolUse SEBELUM aksi ditahan atau dilepas, jadi
   // fotonya menangkap keadaan sebelum perubahan. Gagal, nonaktif (bukan repo git), atau lambat hanya dicatat:
   // agent tetap berjalan.
+  // Perintah shell bukan hanya-baca di mode selain `default` juga dipotret (#144), supaya hasilnya bisa dikembalikan dari HP.
   // Mengembalikan: true = checkpoint dibuat; false = DICOBA tetapi gagal atau tidak mungkin (bukan repo git, dst.); undefined = tidak berlaku
-  // (bukan alat pengubah berkas) atau fitur checkpoint dimatikan pengguna. Policy memakainya: edit berkas tidak di-auto-approve tanpa checkpoint.
+  // (aksinya tidak mengubah berkas) atau fitur checkpoint dimatikan pengguna. Policy memakainya: edit berkas tidak di-auto-approve tanpa checkpoint.
   const takeCheckpoint = async (input: Record<string, unknown>, context: HookContext): Promise<boolean | undefined> => {
     if (!options.checkpoint || input.hook_event_name !== "PreToolUse") return undefined;
     const toolName = typeof input.tool_name === "string" ? input.tool_name : "";
     const sessionId = typeof input.session_id === "string" ? input.session_id : "";
     const cwd = typeof input.cwd === "string" ? input.cwd : "";
-    if (!FILE_MUTATING_TOOLS.has(toolName) || !sessionId || !cwd) return undefined;
+    if (!(FILE_MUTATING_TOOLS.has(toolName) || shellNeedsHold(input as HookInput)) || !sessionId || !cwd) return undefined;
     try {
       const result = await options.checkpoint(cwd, sessionId);
       if (result.ok) {
@@ -433,8 +434,10 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     const isFileTool = FILE_MUTATING_TOOLS.has(toolName);
     const isShell = POLICY_SHELL_TOOLS.has(toolName);
 
-    // 1. Keputusan otomatis (bila berlaku).
-    const candidate = options.policy ? policyCandidate(input) : undefined;
+    // 1. Keputusan otomatis (bila berlaku). Di mode yang bukan urusan policy (auto, plan, dontAsk), aturan izinkan tetap dibaca untuk
+    //    perintah shell yang akan ditahan (#144): yang diizinkan pengguna tidak ditahan, tetapi juga tidak dijawab `allow`.
+    const own = options.policy ? policyCandidate(input) : undefined;
+    const candidate = own ?? (options.policy && shellNeedsHold(input) ? holdCandidate(input) : undefined);
     let decision: ReturnType<PolicyHook["decide"]>;
     if (candidate && options.policy && control.holdEnabled && !control.isPaused() && candidate.toolInput.dangerouslyDisableSandbox !== true) {
       try {
@@ -461,6 +464,11 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     }
 
     if (!candidate || !decision || decision.action === "ask") return undefined;
+    if (!own) {
+      if (decision.action !== "allow") return undefined; // aturan tolak di mode ini: ditahan, manusia yang memutuskan
+      logger.info(`tidak ditahan: diizinkan aturan=${decision.ruleId ?? "-"} alat=${toolName}`);
+      return { response: undefined };
+    }
     const session = statsOf(sessionId, now().getTime());
     const target = summaryOf(toolName, candidate.toolInput);
 
@@ -538,8 +546,10 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     const truncated = bounded.truncated || diffOmitted;
     if (options.canApprove && !options.canApprove({ toolName: hold.toolName, toolInput: hold.toolInput, risk, ...(truncated ? { truncated: true } : {}) })) {
       logger.info(`tidak ditahan: tidak ada yang bisa menyetujui permintaan ini (alat=${hold.toolName}); dijawab di terminal`);
-      if (hold.point === "PreToolUse") markReleased(hold);
-      return undefined;
+      if (hold.point !== "PreToolUse") return undefined;
+      markReleased(hold);
+      // Perintah shell yang sampai di sini akan jalan tanpa ditanya siapa pun bila dijawab "tanpa keputusan" (#144).
+      return FILE_MUTATING_TOOLS.has(hold.toolName) ? undefined : ASK_IN_TERMINAL;
     }
     const ticket = approvals.request({
       sessionId: hold.sessionId,
@@ -774,7 +784,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
       if (automatic) return automatic.response;
 
       // APAKAH AKSI INI DITAHAN? Hanya bila penahanan menyala dan tidak dijeda, aksinya layak
-      // ditahan (alat pengubah berkas di PreToolUse, atau permintaan izin dari Claude), dan
+      // ditahan (lihat holdCandidate), dan
       // bukan aksi yang baru saja dilepas ke terminal.
       const hold = holdCandidate(input);
       if (!hold) return undefined;
