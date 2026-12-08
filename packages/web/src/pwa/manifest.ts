@@ -11,8 +11,8 @@
 import type { ManifestOptions } from "vite-plugin-pwa";
 
 // Warna latar gelap yang sama dengan tema gelap aplikasi (styles.css).
-export const BACKGROUND_COLOR = "#13151d";
-export const THEME_COLOR = "#13151d";
+export const BACKGROUND_COLOR = "#f7f6f2";
+export const THEME_COLOR = "#f7f6f2";
 
 export const manifest: Partial<ManifestOptions> = {
   // `id` menjadi identitas tetap aplikasi, walau alamat awalnya kelak berubah.

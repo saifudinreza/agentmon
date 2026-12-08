@@ -328,12 +328,15 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
     <div className="flex flex-col gap-3">
       <BackLink />
       <header className="flex flex-col gap-2 pb-1">
+        {/* Balon kata manga: permintaan agent. Ekornya menunjuk ke baris "dari laptop" di bawahnya. */}
+        <div className="bubble mb-3 px-4 py-3">
+          <Heading focus={focusHeading} className="text-2xl leading-tight break-words">
+            {t("approval.screen.title", { tool: cleanLine(approval.toolName, 60) })}
+          </Heading>
+        </div>
         <p className="text-sm text-muted">{t("approval.from", { machine: machineName })}</p>
-        <Heading focus={focusHeading} className="text-2xl leading-tight font-bold break-words">
-          {t("approval.screen.title", { tool: cleanLine(approval.toolName, 60) })}
-        </Heading>
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className={`rounded-full px-2.5 py-0.5 font-bold tabular-nums ${expired || left < 60_000 ? "bg-danger-soft text-danger" : "bg-signal-soft text-signal"}`}>
+          <span className={`rounded-full px-2.5 py-0.5 font-bold tabular-nums ${expired || left < 60_000 ? "bg-danger-soft text-danger" : "bg-signal-soft text-warn-fg"}`}>
             {expired ? t("approval.expired") : t("approval.remaining", { time: formatRemaining(left) })}
           </span>
           {level && <RiskBadge level={level} />}

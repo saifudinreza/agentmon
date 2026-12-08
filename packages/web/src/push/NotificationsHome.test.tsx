@@ -39,10 +39,10 @@ beforeEach(() => {
   stores = [];
 });
 
-describe("kartu Notifikasi di beranda", () => {
+describe("kartu Notifikasi di tab Pengaturan", () => {
   test("tampil bila ada laptop terpasang; di browser tanpa dukungan push (jsdom) memberi penjelasan, bukan tombol", async () => {
     savePairing(window.localStorage, { relayUrl: "https://relay.contoh.com", deviceId: "d1", deviceToken: "d".repeat(64), machine: { id: "m1", name: "Laptop Kantor", pairedAt: "2026-11-01T00:00:00.000Z" } });
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", "/pengaturan");
     render(
       <I18nProvider>
         <App relayFactory={factory} />
@@ -56,7 +56,7 @@ describe("kartu Notifikasi di beranda", () => {
   });
 
   test("tidak tampil sebelum ada laptop terpasang (tidak ada relay untuk dihubungi)", () => {
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", "/pengaturan");
     render(
       <I18nProvider>
         <App relayFactory={factory} />

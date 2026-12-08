@@ -175,8 +175,8 @@ describe("fokus dan pengumuman untuk pembaca layar dan keyboard", () => {
     fireEvent.click(pairButton());
     await screen.findByText("Terhubung dengan Laptop Kantor");
     fireEvent.click(screen.getByRole("button", { name: "Selesai" }));
-    await screen.findByRole("heading", { level: 2, name: "Laptop terpasang" });
-    await waitFor(() => expect(focusedHeading()).toBe("Laptop terpasang"));
+    await screen.findByRole("heading", { level: 2, name: "Beranda" });
+    await waitFor(() => expect(focusedHeading()).toBe("Beranda"));
   });
 
   test("membuka aplikasi langsung di beranda tidak merebut fokus", () => {
@@ -587,7 +587,7 @@ describe("alur lengkap lewat aplikasi (router)", () => {
     await screen.findByText("Terhubung dengan Laptop Kantor");
     fireEvent.click(screen.getByRole("button", { name: "Selesai" }));
 
-    await screen.findByRole("heading", { level: 2, name: "Laptop terpasang" });
+    await screen.findByRole("heading", { level: 2, name: "Beranda" });
     expect(screen.getByText("Laptop Kantor")).toBeTruthy();
     expect(screen.getByText("melalui relay.contoh.com")).toBeTruthy();
     expect(window.location.pathname).toBe("/");

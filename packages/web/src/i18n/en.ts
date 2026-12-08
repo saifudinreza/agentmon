@@ -15,6 +15,16 @@ export const en: Record<MessageKey, string> = {
   "theme.system": "Automatic",
   "theme.light": "Light",
   "theme.dark": "Dark",
+  "theme.tap": "Tap to change",
+
+  "tab.label": "Main menu",
+  "tab.home": "Home",
+  "tab.approvals": "Approvals",
+  "tab.history": "History",
+  "tab.settings": "Settings",
+  "tab.pending": "{count} waiting",
+  "tabs.noMachines": "No laptop paired yet. Pair one from Settings or follow the guide on Home.",
+  "home.sessions.all": "See all sessions ({count})",
 
   "home.machines.title": "Paired laptops",
   "home.machine.via": "via {host}",

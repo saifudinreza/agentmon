@@ -5,7 +5,9 @@ import { I18nProvider } from "./i18n/react";
 import { stubMatchMedia, setOnline } from "./testing";
 import { THEME_COLORS, THEME_STORAGE_KEY } from "./theme/theme";
 
-function renderApp(locale?: "id" | "en") {
+// Tombol tema ada di tab Pengaturan (#145).
+function renderApp(locale?: "id" | "en", path = "/pengaturan") {
+  window.history.replaceState(null, "", path);
   return render(
     <I18nProvider {...(locale ? { initialLocale: locale } : {})}>
       <App />
@@ -25,7 +27,7 @@ afterEach(cleanup);
 describe("tampilan dasar", () => {
   test("Bahasa Indonesia adalah bawaan, dan bahasa halaman ikut diatur", () => {
     stubMatchMedia(true);
-    renderApp();
+    renderApp(undefined, "/");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("AgentMon");
     expect(screen.getByRole("heading", { level: 2, name: "Belum ada laptop terpasang" })).toBeTruthy();
     expect(document.documentElement.lang).toBe("id");
@@ -33,7 +35,7 @@ describe("tampilan dasar", () => {
 
   test("bahasa Inggris tersedia lewat i18n dan mengubah lang halaman", () => {
     stubMatchMedia(true);
-    renderApp("en");
+    renderApp("en", "/");
     expect(screen.getByRole("heading", { level: 2, name: "No laptop paired yet" })).toBeTruthy();
     expect(document.documentElement.lang).toBe("en");
   });
@@ -41,7 +43,7 @@ describe("tampilan dasar", () => {
   test("pilihan bahasa yang tersimpan dipakai saat aplikasi dibuka lagi", () => {
     stubMatchMedia(true);
     window.localStorage.setItem("agentmon.locale", "en");
-    renderApp();
+    renderApp(undefined, "/");
     expect(screen.getByRole("heading", { level: 2, name: "No laptop paired yet" })).toBeTruthy();
   });
 
@@ -55,7 +57,7 @@ describe("tampilan dasar", () => {
     stubMatchMedia(true);
     renderApp();
     const button = screen.getByRole("button", { name: /Ganti tema/ });
-    expect(button.className).toContain("min-h-11"); // 2,75 rem = 44 piksel
+    expect(button.className).toContain("min-h-12"); // 3 rem = 48 piksel, di atas batas 44 piksel
   });
 });
 
@@ -65,19 +67,19 @@ describe("aksesibilitas tombol tema", () => {
     stubMatchMedia(true);
     renderApp();
     const button = screen.getByRole("button", { name: /Ganti tema/ });
-    expect(button.textContent).toBe("Tema: Gelap");
-    expect(button.getAttribute("aria-label")).toContain(button.textContent as string);
+    expect(button.textContent).toContain("Tema: Terang");
+    expect(button.getAttribute("aria-label")).toContain("Tema: Terang");
     // Pencarian dengan teks yang terlihat (seperti kontrol suara) menemukan tombolnya.
-    expect(screen.getByRole("button", { name: /Tema: Gelap/ })).toBe(button);
+    expect(screen.getByRole("button", { name: /Tema: Terang/ })).toBe(button);
   });
 
   test("nama aksesibel ikut berubah setiap kali tema diputar, dan selalu memuat teks yang terlihat", () => {
     stubMatchMedia(true);
     renderApp();
-    for (const mode of ["Otomatis", "Terang", "Gelap"]) {
+    for (const mode of ["Gelap", "Otomatis", "Terang"]) {
       fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
       const button = screen.getByRole("button", { name: new RegExp(`Tema: ${mode}`) });
-      expect(button.textContent).toBe(`Tema: ${mode}`);
+      expect(button.textContent).toContain(`Tema: ${mode}`);
       expect(button.getAttribute("aria-label")).toBe(`Ganti tema. Tema: ${mode}`);
     }
   });
@@ -86,8 +88,8 @@ describe("aksesibilitas tombol tema", () => {
     stubMatchMedia(true);
     renderApp("en");
     const button = screen.getByRole("button", { name: /Change theme/ });
-    expect(button.textContent).toBe("Theme: Dark");
-    expect(button.getAttribute("aria-label")).toBe("Change theme. Theme: Dark");
+    expect(button.textContent).toContain("Theme: Light");
+    expect(button.getAttribute("aria-label")).toBe("Change theme. Theme: Light");
   });
 });
 
@@ -121,39 +123,46 @@ describe("offline", () => {
 });
 
 describe("tema", () => {
-  test("belum memilih: gelap (tema utama)", () => {
-    stubMatchMedia(true);
-    renderApp();
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-  });
-
-  test("belum memilih: tetap gelap walau HP terang, dan warna bilah status ikut", () => {
+  test("belum memilih: terang (kertas manga, tema utama)", () => {
     stubMatchMedia(false);
     renderApp();
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(THEME_COLORS.dark);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 
-  test("tombol memutar pilihan: gelap -> otomatis -> terang -> gelap, dan menyimpannya", () => {
+  test("belum memilih: tetap terang walau HP gelap, dan warna bilah status ikut", () => {
+    stubMatchMedia(true);
+    renderApp();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(THEME_COLORS.light);
+  });
+
+  test("tema tetap terpasang di layar mana pun, bukan hanya saat Pengaturan terbuka", () => {
+    stubMatchMedia(false);
+    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    renderApp(undefined, "/");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+  });
+
+  test("tombol memutar pilihan: terang -> gelap -> otomatis -> terang, dan menyimpannya", () => {
     stubMatchMedia(false);
     renderApp();
     const button = () => screen.getByRole("button", { name: /Ganti tema/ });
-    expect(button().textContent).toBe("Tema: Gelap");
+    expect(button().textContent).toContain("Tema: Terang");
 
     fireEvent.click(button());
-    expect(button().textContent).toBe("Tema: Otomatis");
+    expect(button().textContent).toContain("Tema: Gelap");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+
+    fireEvent.click(button());
+    expect(button().textContent).toContain("Tema: Otomatis");
     expect(document.documentElement.getAttribute("data-theme")).toBe("light"); // HP terang
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("system");
 
     fireEvent.click(button());
-    expect(button().textContent).toBe("Tema: Terang");
+    expect(button().textContent).toContain("Tema: Terang");
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
-
-    fireEvent.click(button());
-    expect(button().textContent).toBe("Tema: Gelap");
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
   });
 
   test("pilihan yang tersimpan dipulihkan saat aplikasi dibuka lagi, meski HP berkata lain", () => {
@@ -202,10 +211,9 @@ describe("tema", () => {
     });
     try {
       renderApp();
-      // Gelap -> otomatis (HP gelap) -> terang.
+      // Terang -> gelap.
       fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
-      expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+      expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     } finally {
       Object.defineProperty(window, "localStorage", original);
     }

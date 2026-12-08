@@ -10,6 +10,8 @@ import { I18nProvider } from "./i18n/react";
 // Huruf disimpan bersama aplikasi (bukan dari Google Fonts): CSP hanya mengizinkan berkas sendiri, dan tetap jalan offline.
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "@fontsource-variable/atkinson-hyperlegible-mono";
+// Huruf judul gaya manga: hanya huruf Latin (berkas kecil).
+import "@fontsource/dela-gothic-one/latin-400.css";
 import "./styles.css";
 
 const root = document.getElementById("root");
