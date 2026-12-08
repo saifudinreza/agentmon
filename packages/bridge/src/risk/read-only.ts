@@ -17,6 +17,8 @@ const POWERSHELL_SAFE = /^[A-Za-z0-9 _./:=+^~\\-]+$/;
 // Program yang tidak punya opsi untuk menulis berkas atau menjalankan program lain. Sengaja TIDAK ada: sort (-o), uniq (berkas
 // keluaran), tree (-o), file (-C), find (-exec, -delete), rg (--pre), date (-s), sed, awk, cd (memindahkan perintah berikutnya).
 const BASH_PROGRAMS = new Set(["ls", "dir", "pwd", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep", "stat", "du", "df", "which", "whoami", "uname", "basename", "dirname", "realpath", "readlink", "cmp", "echo"]);
+// -OutVariable, -PipelineVariable, -ErrorVariable, -WarningVariable, -InformationVariable, dan singkatannya (-ov, -outv, ...).
+const POWERSHELL_VARIABLE_PARAM = /^-(ov|pv|ev|wv|iv|outv|pipelinev|errorv|warningv|informationv|infov)/i;
 const POWERSHELL_PROGRAMS = new Set(["ls", "dir", "pwd", "cat", "type", "echo", "gci", "gc", "gl", "gi", "sls", "get-childitem", "get-content", "get-location", "get-item", "select-string", "test-path", "resolve-path", "get-filehash", "whoami"]);
 
 // git: opsi juga didaftar satu per satu, karena `--output` menulis berkas, `--ext-diff` menjalankan program, dan git menerima
@@ -48,8 +50,11 @@ export function isReadOnlyCommand(command: unknown, shell: "bash" | "powershell"
   return command.split("&&").every((part) => {
     if (!(shell === "bash" ? BASH_SAFE : POWERSHELL_SAFE).test(part)) return false;
     const words = part.split(" ").filter(Boolean);
-    // Jalur jaringan (//host, \\host) mengirim kredensial Windows ke host itu.
-    if (words.some((w) => /^[\\/]{2}/.test(w))) return false;
+    // Jalur jaringan (//host, \\host) mengirim kredensial Windows ke host itu, dan nama host-nya bisa membawa data keluar lewat DNS.
+    // Dicari di mana saja, bukan hanya di awal kata: `grep --file=//host/x`, `gc -Path:\\host\x`. Di PowerShell `::` menandai jalur
+    // provider (`FileSystem::\\host`), dan parameter umum -OutVariable dan sejenisnya mengubah variabel sesi.
+    if (/[\\/]{2}/.test(part)) return false;
+    if (shell === "powershell" && (part.includes("::") || words.some((w) => POWERSHELL_VARIABLE_PARAM.test(w)))) return false;
     const [head, ...args] = words;
     if (head === undefined) return false;
     // PowerShell tidak membedakan huruf besar kecil; Bash membedakan. Jalur ke program (`./ls`) tidak ada di daftar.

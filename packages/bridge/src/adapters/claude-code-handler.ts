@@ -437,7 +437,8 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     // 1. Keputusan otomatis (bila berlaku). Di mode yang bukan urusan policy (auto, plan, dontAsk), aturan izinkan tetap dibaca untuk
     //    perintah shell yang akan ditahan (#144): yang diizinkan pengguna tidak ditahan, tetapi juga tidak dijawab `allow`.
     const own = options.policy ? policyCandidate(input) : undefined;
-    const candidate = own ?? (options.policy && shellNeedsHold(input) ? holdCandidate(input) : undefined);
+    //    Hanya Bash dan PowerShell: policy tidak memecah perintah Monitor, jadi aturan izinkan Monitor akan melewati pemeriksaan skrip.
+    const candidate = own ?? (options.policy && isShell && shellNeedsHold(input) ? holdCandidate(input) : undefined);
     let decision: ReturnType<PolicyHook["decide"]>;
     if (candidate && options.policy && control.holdEnabled && !control.isPaused() && candidate.toolInput.dangerouslyDisableSandbox !== true) {
       try {

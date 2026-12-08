@@ -728,6 +728,12 @@ describe("perintah shell di mode yang jarang bertanya (#144)", () => {
     expect(h.requested()).toBe(0);
   });
 
+  test("aturan izinkan Monitor tidak melewatkan penahanan (perintahnya tidak diperiksa policy)", async () => {
+    const h = harness({ rules: [{ id: "monitor", action: "allow", tool: "Monitor" } as Rule] });
+    expect(decisionOf(await h.run(h.input({ tool_name: "Monitor", tool_input: { command: "npm test" }, permission_mode: "acceptEdits" })))).toBe("ask");
+    expect(h.requested()).toBe(1);
+  });
+
   test("aturan tolak di mode auto: ditahan, tidak diloloskan", async () => {
     const h = harness({ rules: [bashDeny("larang", undefined, "rm *")] });
     expect(decisionOf(await h.run(h.bash("rm x", { permission_mode: "auto" })))).toBe("ask");
