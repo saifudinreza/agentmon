@@ -36,8 +36,8 @@ describe("menyimpan pilihan", () => {
   };
 
   test("tanpa pilihan tersimpan, tema gelap (tema utama aplikasi)", () => {
-    expect(loadThemeMode({ getItem: () => null })).toBe("dark");
-    expect(loadThemeMode(undefined)).toBe("dark");
+    expect(loadThemeMode({ getItem: () => null })).toBe("light");
+    expect(loadThemeMode(undefined)).toBe("light");
   });
 
   test.each(["light", "dark", "system"] as const)("pilihan sah %s dipulihkan", (mode) => {
@@ -45,11 +45,11 @@ describe("menyimpan pilihan", () => {
   });
 
   test.each(["", "Dark", "blue", "constructor", "null"])("nilai tersimpan tidak sah (%j) diabaikan", (value) => {
-    expect(loadThemeMode({ getItem: () => value })).toBe("dark");
+    expect(loadThemeMode({ getItem: () => value })).toBe("light");
   });
 
   test("penyimpanan yang melempar galat tidak membuat aplikasi gagal", () => {
-    expect(loadThemeMode(throwing)).toBe("dark");
+    expect(loadThemeMode(throwing)).toBe("light");
     expect(() => saveThemeMode(throwing, "dark")).not.toThrow();
     expect(() => saveThemeMode(undefined, "dark")).not.toThrow();
   });
@@ -121,7 +121,7 @@ describe("skrip tema di index.html sama dengan resolveTheme", () => {
 
   test.each([null, "system", "light", "dark", "rusak", ""])("tersimpan %j", (saved) => {
     for (const prefersDark of [true, false]) {
-      const mode: ThemeMode = saved === "light" || saved === "dark" || saved === "system" ? saved : "dark";
+      const mode: ThemeMode = saved === "light" || saved === "dark" || saved === "system" ? saved : "light";
       const expected = resolveTheme(mode, prefersDark);
       const result = runInlineScript(saved, prefersDark);
       expect(result.theme, `HP gelap=${prefersDark}`).toBe(expected);
@@ -129,8 +129,8 @@ describe("skrip tema di index.html sama dengan resolveTheme", () => {
     }
   });
 
-  test("penyimpanan yang melempar galat: tema gelap bawaan, tidak menghentikan skrip", () => {
-    expect(runInlineScript(null, true, true).theme).toBe("dark");
-    expect(runInlineScript(null, false, true).theme).toBe("dark");
+  test("penyimpanan yang melempar galat: tema terang bawaan, tidak menghentikan skrip", () => {
+    expect(runInlineScript(null, true, true).theme).toBe("light");
+    expect(runInlineScript(null, false, true).theme).toBe("light");
   });
 });

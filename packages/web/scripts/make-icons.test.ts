@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import { afterEach, describe, expect, test } from "vitest";
-import { BG_TOP, encodePng, ICONS, renderIconPixels, writeIcons } from "./make-icons";
+import { BG_TOP, encodePng, EYE, ICONS, PHONE, renderIconPixels, ROBOT_Y, writeIcons } from "./make-icons";
 
 const pixel = (rgba: Uint8Array, size: number, x: number, y: number) => {
   const o = (Math.floor(y) * size + Math.floor(x)) * 4;
@@ -32,14 +32,18 @@ describe("renderIconPixels", () => {
     }
   });
 
-  test("mata tergambar di tengah: iris kuning di sekitar pupil, kelopak lavender di sisi", () => {
+  test("robot di layar HP: mata kuning, bingkai HP lavender, layar gelap di antaranya", () => {
     const rgba = renderIconPixels(size, { cornerRadius: 0.22, glyphScale: 1, opaqueCorners: false });
-    const iris = pixel(rgba, size, 0.5 * size - 0.09 * size, 0.5 * size); // di antara pupil dan tepi iris
-    expect(iris.r).toBeGreaterThan(180);
-    expect(iris.b).toBeLessThan(110);
-    const lid = pixel(rgba, size, 0.5 * size, 0.5 * size + 0.19 * size); // titik terbawah kelopak
-    expect(lid.b).toBeGreaterThan(200);
-    expect(lid.r).toBeGreaterThan(140);
+    for (const side of [-1, 1]) {
+      const eye = pixel(rgba, size, (0.5 + side * EYE.x) * size, (0.5 + ROBOT_Y + EYE.y + 0.01) * size);
+      expect(eye.r).toBeGreaterThan(180);
+      expect(eye.b).toBeLessThan(110);
+    }
+    const frame = pixel(rgba, size, 0.5 * size + (PHONE.halfWidth - PHONE.stroke / 2) * size, 0.5 * size); // sisi kanan bingkai
+    expect(frame.b).toBeGreaterThan(200);
+    expect(frame.r).toBeGreaterThan(140);
+    const screen = pixel(rgba, size, 0.5 * size, (0.5 + 0.22) * size); // layar di bawah robot
+    expect(screen.b).toBeLessThan(80);
   });
 
   test("ikon maskable: seluruh logo berada di zona aman (lingkaran 80% dari tengah)", () => {

@@ -10,10 +10,11 @@ import { Onboarding } from "./onboarding/Onboarding";
 import { e2eStatus, getE2e } from "./e2e/runtime";
 import { PairScreen } from "./pairing/PairScreen";
 import { PolicyScreen } from "./policy/PolicyScreen";
+import { ApprovalsScreen, HistoryScreen } from "./tabs/TabScreens";
+import { SettingsScreen } from "./settings/SettingsScreen";
 import { RollbackScreen } from "./rollback/RollbackScreen";
 import { setPendingLink } from "./pairing/pending";
 import { PasteLinkForm } from "./pairing/PasteLinkForm";
-import { NotificationsSection } from "./push/NotificationsSection";
 import { useRelayEntries, useRelayState, type RelayEntry } from "./relay/RelayProvider";
 import { navigate, usePath } from "./router";
 import { formatWhen } from "./timeline/format";
@@ -30,6 +31,8 @@ function startPairing(link: PairingLink) {
 }
 
 const MAX_SESSIONS_SHOWN = 20;
+/** Beranda hanya menampilkan sesi terbaru; sisanya di tab Riwayat. */
+const HOME_SESSIONS_SHOWN = 3;
 
 function safeHost(relayUrl: string): string {
   try {
@@ -39,7 +42,7 @@ function safeHost(relayUrl: string): string {
   }
 }
 
-function RelaySection({ entry }: { entry: RelayEntry }) {
+export function RelaySection({ entry, home = false }: { entry: RelayEntry; home?: boolean }) {
   const { t, locale } = useI18n();
   const state = useRelayState(entry.store);
   const host = safeHost(entry.pairing.relayUrl);
@@ -58,7 +61,7 @@ function RelaySection({ entry }: { entry: RelayEntry }) {
 
   return (
     <>
-      <ApprovalList entry={entry} />
+      {home && <ApprovalList entry={entry} />}
       {state.syncError && (
         <p role="status" className="rounded-xl bg-warn-bg px-3.5 py-2.5 text-sm text-warn-fg">
           {t("sync.error")}
@@ -68,13 +71,14 @@ function RelaySection({ entry }: { entry: RelayEntry }) {
         const sessions = state.sessions[machine.id];
         return (
           <section key={`${host}/${machine.id}`} aria-label={machine.name} className="overflow-hidden rounded-2xl border border-line bg-surface">
-            <div className="flex items-start justify-between gap-3 px-4 pt-4">
-              <div className="min-w-0">
-                <h2 className="truncate text-lg font-bold">{machine.name || machine.id}</h2>
+            {/* Kepala panel berarsir titik (screentone), seperti judul panel manga. */}
+            <div className="tone flex items-start justify-between gap-3 border-b-2 border-line bg-raised px-4 py-3">
+              <div className="min-w-0 rounded-md border-2 border-line bg-surface px-2.5 py-1">
+                <h2 className="truncate text-lg">{machine.name || machine.id}</h2>
                 <p className="truncate text-xs text-muted">{t("home.machine.via", { host })}</p>
               </div>
               {state.machinesLoaded && (
-                <p className={`mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${machine.online ? "bg-ok/12 text-ok" : "bg-raised text-muted"}`}>
+                <p className={`mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-line bg-surface px-2.5 py-1 text-xs font-bold ${machine.online ? "text-ok" : "text-muted"}`}>
                   <span aria-hidden="true" className={`size-1.5 rounded-full ${machine.online ? "bg-ok" : "bg-muted"}`} />
                   {machine.online ? t("machine.online") : t("machine.offline")}
                 </p>
@@ -96,8 +100,8 @@ function RelaySection({ entry }: { entry: RelayEntry }) {
             ) : sessions.length === 0 ? (
               <p className="px-4 py-4 text-sm text-muted">{t("sessions.empty")}</p>
             ) : (
-              <ul className="mt-3 border-t border-line">
-                {sessions.slice(0, MAX_SESSIONS_SHOWN).map((session) => {
+              <ul>
+                {sessions.slice(0, home ? HOME_SESSIONS_SHOWN : MAX_SESSIONS_SHOWN).map((session) => {
                   const status = sessionState(session);
                   return (
                     <li key={session.sessionId} className="border-b border-line/60 last:border-b-0">
@@ -125,6 +129,12 @@ function RelaySection({ entry }: { entry: RelayEntry }) {
                 })}
               </ul>
             )}
+            {home && sessions !== undefined && sessions.length > HOME_SESSIONS_SHOWN && (
+              <Link to="/riwayat" className="flex min-h-12 items-center justify-between gap-3 border-t border-line px-4 text-sm font-bold active:bg-raised">
+                {t("home.sessions.all", { count: Math.min(sessions.length, MAX_SESSIONS_SHOWN) })}
+                <span aria-hidden="true" className="chevron" />
+              </Link>
+            )}
             <Link to={`/p/${encodeURIComponent(machine.id)}`} className="flex min-h-12 items-center justify-between gap-3 border-t border-line bg-bg/40 px-4 text-sm font-semibold text-accent active:bg-raised">
               {t("policy.link")}
               <span aria-hidden="true" className="chevron" />
@@ -133,18 +143,6 @@ function RelaySection({ entry }: { entry: RelayEntry }) {
         );
       })}
     </>
-  );
-}
-
-// Satu baris menu di daftar pengaturan beranda.
-function MenuLink({ to, children }: { to: string; children: string }) {
-  return (
-    <li className="border-b border-line/60 last:border-b-0">
-      <Link to={to} className="flex min-h-12 items-center justify-between gap-3 px-4 font-semibold active:bg-raised">
-        {children}
-        <span aria-hidden="true" className="chevron" />
-      </Link>
-    </li>
   );
 }
 
@@ -157,60 +155,58 @@ export function Home({ focusHeading = false }: { focusHeading?: boolean }) {
     <div className="flex flex-col gap-4">
       {hasMachines ? (
         <>
-          <Heading focus={focusHeading} className="sr-only">
-            {t("home.machines.title")}
+          <Heading focus={focusHeading} className="text-[2rem] leading-none">
+            {t("tab.home")}
           </Heading>
           {entries.map((entry) => (
-            <RelaySection key={entry.pairing.relayUrl} entry={entry} />
+            <RelaySection key={entry.pairing.relayUrl} entry={entry} home />
           ))}
         </>
       ) : (
-        <section className="flex flex-col items-center px-4 pt-6 pb-2 text-center">
-          {/* Laptop dan HP yang belum tersambung: gambaran langkah yang diminta, bukan hiasan acak. */}
-          <svg aria-hidden="true" viewBox="0 0 120 64" className="mb-5 h-16 w-30 text-muted">
-            <rect x="6" y="8" width="58" height="38" rx="4" fill="none" stroke="currentColor" strokeWidth="2" />
-            <path d="M0 52h70" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            <rect x="90" y="10" width="26" height="46" rx="5" fill="none" stroke="var(--c-accent)" strokeWidth="2" />
-            <path d="M68 30h18" stroke="var(--c-accent)" strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" />
-            <rect x="24" y="18" width="22" height="18" rx="2" fill="none" stroke="var(--c-accent)" strokeWidth="2" />
-          </svg>
-          <Heading focus={focusHeading} className="text-2xl font-bold">
-            {t("empty.title")}
-          </Heading>
-          {/* Tiga langkah berurutan: memang sebuah urutan, jadi diberi nomor. */}
-          <ol className="mt-5 flex w-full max-w-sm flex-col gap-2 text-left">
-            {(["empty.step.install", "empty.step.pair", "empty.step.scan"] as const).map((key, i) => (
-              <li key={key} className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3">
-                <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent">
-                  {i + 1}
-                </span>
-                <span className="pt-0.5 text-[0.9375rem]">{t(key)}</span>
-              </li>
-            ))}
-          </ol>
-          <Link to="/panduan" className="mt-4 inline-flex min-h-12 w-full max-w-sm items-center justify-center rounded-xl bg-accent px-4 font-bold text-on-accent active:opacity-80">
-            {t("empty.guide")}
-          </Link>
-        </section>
+        <>
+          <section className="flex flex-col items-center px-4 pt-6 pb-2 text-center">
+            {/* Laptop dan HP yang belum tersambung: gambaran langkah yang diminta, bukan hiasan acak. */}
+            <svg aria-hidden="true" viewBox="0 0 120 64" className="mb-5 h-16 w-30 text-fg">
+              <rect x="6" y="8" width="58" height="38" rx="4" fill="none" stroke="currentColor" strokeWidth="2.5" />
+              <path d="M0 52h70" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+              <rect x="90" y="10" width="26" height="46" rx="5" fill="var(--c-signal)" stroke="currentColor" strokeWidth="2.5" />
+              <path d="M68 30h18" stroke="currentColor" strokeWidth="2.5" strokeDasharray="3 4" strokeLinecap="round" />
+              <rect x="24" y="18" width="22" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="2.5" />
+            </svg>
+            <Heading focus={focusHeading} className="text-2xl">
+              {t("empty.title")}
+            </Heading>
+            {/* Tiga langkah berurutan: memang sebuah urutan, jadi diberi nomor. */}
+            <ol className="mt-5 flex w-full max-w-sm flex-col gap-2 text-left">
+              {(["empty.step.install", "empty.step.pair", "empty.step.scan"] as const).map((key, i) => (
+                <li key={key} className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3">
+                  <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-fg text-sm font-bold text-bg">
+                    {i + 1}
+                  </span>
+                  <span className="pt-0.5 text-[0.9375rem]">{t(key)}</span>
+                </li>
+              ))}
+            </ol>
+            <Link to="/panduan" className="mt-4 inline-flex min-h-12 w-full max-w-sm items-center justify-center rounded-xl bg-accent px-4 font-bold text-on-accent active:opacity-80">
+              {t("empty.guide")}
+            </Link>
+          </section>
+          <PairSection />
+        </>
       )}
-
-      {/* Satu browser hanya bisa berlangganan ke satu kunci, jadi notifikasi terhubung ke relay pertama. */}
-      {hasMachines && entries[0] && <NotificationsSection key={entries[0].pairing.relayUrl} entry={entries[0]} />}
-
-      {/* Tanpa laptop, panduan sudah ditawarkan sebagai tombol utama di atas. */}
-      {hasMachines && (
-        <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
-          <MenuLink to="/devices">{t("devices.link")}</MenuLink>
-          <MenuLink to="/panduan">{t("guide.link")}</MenuLink>
-        </ul>
-      )}
-
-      <section className="rounded-2xl border border-line bg-surface p-4">
-        <h2 className="text-lg font-bold">{t("home.pair.title")}</h2>
-        <p className="mt-1 mb-4 text-sm text-muted">{t("home.pair.body")}</p>
-        <PasteLinkForm onLink={startPairing} />
-      </section>
     </div>
+  );
+}
+
+/** Memasangkan laptop lewat tautan yang ditempel. Di beranda saat belum ada laptop, dan di Pengaturan. */
+export function PairSection() {
+  const { t } = useI18n();
+  return (
+    <section className="rounded-2xl border border-line bg-surface p-4">
+      <h2 className="text-lg">{t("home.pair.title")}</h2>
+      <p className="mt-1 mb-4 text-sm text-muted">{t("home.pair.body")}</p>
+      <PasteLinkForm onLink={startPairing} />
+    </section>
   );
 }
 
@@ -282,6 +278,9 @@ export function Routes() {
   if (path === "/pair") return <PairScreen key="pair" focusHeading={focusHeading} />;
   if (path === "/panduan") return <Onboarding key="panduan" focusHeading={focusHeading} />;
   if (path === "/devices") return <DevicesScreen key="devices" focusHeading={focusHeading} />;
+  if (path === "/izin") return <ApprovalsScreen key="izin" focusHeading={focusHeading} />;
+  if (path === "/riwayat") return <HistoryScreen key="riwayat" focusHeading={focusHeading} />;
+  if (path === "/pengaturan") return <SettingsScreen key="pengaturan" focusHeading={focusHeading} />;
   const approval = parseApprovalPath(path);
   if (approval) return <ApprovalScreen key={`a/${approval.machineId}/${approval.approvalId}`} {...approval} focusHeading={focusHeading} />;
   const policy = parsePolicyPath(path);

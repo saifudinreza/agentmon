@@ -2,8 +2,8 @@
 // FILE INI: pembuat ikon aplikasi = "PENCETAK STEMPEL" gambar logo dalam berbagai ukuran.
 // =====================================================================================
 //
-// Menggambar logo (mata jaga: kelopak lavender dan iris kuning di latar tinta bergradasi, sama dengan
-// tanda di bilah atas aplikasi) langsung ke berkas PNG, tanpa pustaka gambar. Dijalankan sekali:
+// Menggambar logo (robot penjaga di layar HP: agent bekerja di laptop, kamu mengawasinya dari HP) langsung ke berkas PNG,
+// tanpa pustaka gambar. Gambarnya orisinal, bukan logo atau maskot milik pihak lain. Dijalankan sekali:
 // `pnpm --filter @agentmon/web icons`. Hasilnya
 // (public/icons/*.png) ikut di-commit, jadi build tidak bergantung pada skrip ini.
 //
@@ -24,27 +24,29 @@ type Rgb = readonly [number, number, number];
 export const BG_TOP: Rgb = [0x2a, 0x2f, 0x5e]; // indigo malam
 export const BG_BOTTOM: Rgb = [0x11, 0x13, 0x20]; // tinta
 const GLOW: Rgb = [0xa8, 0xb0, 0xff]; // lavender (accent)
-const LID: Rgb = [0xa8, 0xb0, 0xff]; // kelopak mata: lavender
-const IRIS: Rgb = [0xf2, 0xbd, 0x55]; // iris: kuning sinyal ("ada yang perlu dilihat")
-const IRIS_EDGE: Rgb = [0xc7, 0x7d, 0x1c]; // tepi iris: kuning tua
-const LID_TOP: Rgb = [0xd4, 0xd8, 0xff]; // kelopak bagian atas: lavender terang
-const PUPIL: Rgb = [0x13, 0x15, 0x1d];
+const FRAME_TOP: Rgb = [0xd4, 0xd8, 0xff]; // bingkai HP: lavender terang di atas...
+const FRAME: Rgb = [0xa8, 0xb0, 0xff]; // ...lavender di bawah
+const SCREEN: Rgb = [0x1a, 0x1d, 0x36]; // layar HP: sedikit lebih terang dari latar
+const HEAD_TOP: Rgb = [0xe4, 0xe7, 0xff]; // kepala robot
+const HEAD: Rgb = [0xb4, 0xbb, 0xff];
+const EAR: Rgb = [0x8a, 0x93, 0xe6];
+const VISOR: Rgb = [0x13, 0x15, 0x1d]; // kaca wajah robot
+export const SIGNAL: Rgb = [0xf2, 0xbd, 0x55]; // mata dan antena: kuning sinyal ("ada yang perlu dilihat")
+const SIGNAL_EDGE: Rgb = [0xc7, 0x7d, 0x1c];
 const SHINE: Rgb = [0xff, 0xf6, 0xe0];
 
-// Bentuk mata dalam koordinat relatif terhadap tengah ikon, dari lebar ikon (sebelum glyphScale).
-const EYE_HALF_WIDTH = 0.32;
-const EYE_HALF_HEIGHT = 0.19;
-const LID_STROKE = 0.06;
-const IRIS_RADIUS = 0.125;
-const PUPIL_RADIUS = 0.05;
-const SHINE_RADIUS = 0.024;
-const SHINE_OFFSET = 0.045;
+// Ukuran dalam koordinat relatif terhadap tengah ikon, dari lebar ikon (sebelum glyphScale).
+export const PHONE = { halfWidth: 0.215, halfHeight: 0.345, radius: 0.08, stroke: 0.04 };
+const SLOT = { y: -0.285, halfWidth: 0.04, halfHeight: 0.01 }; // celah speaker
+const HOME_BAR = { y: 0.29, halfWidth: 0.055, halfHeight: 0.01 };
+export const ROBOT_Y = 0.03; // robot sedikit di bawah tengah, supaya antena muat
+const HEAD_BOX = { halfWidth: 0.13, halfHeight: 0.105, radius: 0.05 };
+const VISOR_BOX = { halfWidth: 0.1, halfHeight: 0.07, radius: 0.04 };
+const EAR_BOX = { x: 0.148, halfWidth: 0.02, halfHeight: 0.04, radius: 0.012 };
+export const EYE = { x: 0.045, y: -0.012, radius: 0.026 };
+const ANTENNA = { top: -0.165, halfWidth: 0.009, ball: 0.026 };
 const GLOW_RADIUS = 0.44;
 const GLOW_STRENGTH = 0.24;
-
-// Kelopak = irisan dua lingkaran (bentuk almond). Jari-jari dari lebar dan tinggi busurnya.
-const LID_RADIUS = (EYE_HALF_WIDTH ** 2 + EYE_HALF_HEIGHT ** 2) / (2 * EYE_HALF_HEIGHT);
-const LID_OFFSET = LID_RADIUS - EYE_HALF_HEIGHT;
 
 export type IconOptions = {
   /** Bagian sudut yang dibulatkan, dari lebar ikon. 0 = persegi penuh. */
@@ -65,13 +67,29 @@ function insideRoundedSquare(x: number, y: number, radius: number): boolean {
   return Math.hypot(x - cx, y - cy) <= radius;
 }
 
-const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/** Jarak bertanda ke persegi panjang bersudut membulat yang berpusat di (0,0): negatif di dalam. */
+function roundRect(u: number, v: number, halfWidth: number, halfHeight: number, radius: number): number {
+  const qx = Math.abs(u) - halfWidth + radius;
+  const qy = Math.abs(v) - halfHeight + radius;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
+}
 
-/** Warna satu titik (0..1) di dalam ikon: latar bergradasi, cahaya lembut, lalu mata di atasnya. */
+const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+
+/** Lampu bulat kuning: lebih terang di tengah, dengan kilau kecil di kiri atas. */
+function lamp(du: number, dv: number, radius: number): Rgb | undefined {
+  const r = Math.hypot(du, dv);
+  if (r > radius) return undefined;
+  if (Math.hypot(du + radius * 0.35, dv + radius * 0.35) <= radius * 0.3) return SHINE;
+  return mix(SIGNAL, SIGNAL_EDGE, (r / radius) ** 2);
+}
+
+/** Warna satu titik (0..1) di dalam ikon: latar bergradasi, cahaya lembut, lalu HP dan robot di atasnya. */
 export function paint(x: number, y: number, options: IconOptions): Rgb {
   const s = options.glyphScale;
   let color = mix(BG_TOP, BG_BOTTOM, y);
-  // Cahaya lavender redup di belakang mata.
+  // Cahaya lavender redup di belakang HP.
   const glow = Math.max(0, 1 - Math.hypot(x - 0.5, y - 0.5) / (GLOW_RADIUS * Math.max(s, 0.6)));
   color = mix(color, GLOW, GLOW_STRENGTH * glow * glow);
   if (options.glyph === false) return color;
@@ -79,15 +97,33 @@ export function paint(x: number, y: number, options: IconOptions): Rgb {
   // Koordinat relatif tengah, dibagi skala logo.
   const u = (x - 0.5) / s;
   const v = (y - 0.5) / s;
-  const lid = Math.max(Math.hypot(u, v - LID_OFFSET), Math.hypot(u, v + LID_OFFSET)) - LID_RADIUS; // < 0 di dalam almond
-  // Kelopak sedikit lebih terang di atas, seperti terkena cahaya dari atas.
-  if (Math.abs(lid) <= LID_STROKE / 2) return mix(LID_TOP, LID, Math.min(1, Math.max(0, (v + EYE_HALF_HEIGHT) / (2 * EYE_HALF_HEIGHT))));
-  const r = Math.hypot(u, v);
-  if (Math.hypot(u - SHINE_OFFSET, v + SHINE_OFFSET) <= SHINE_RADIUS) return SHINE;
-  if (r <= PUPIL_RADIUS) return PUPIL;
-  // Iris lebih terang di tengah dan lebih tua di tepi: memberi kesan bulat, tidak datar.
-  if (r <= IRIS_RADIUS) return mix(IRIS, IRIS_EDGE, (r / IRIS_RADIUS) ** 2);
-  return color;
+  const frameShade = mix(FRAME_TOP, FRAME, clamp01((v + PHONE.halfHeight) / (2 * PHONE.halfHeight)));
+
+  // HP: bingkai, lalu layar di dalamnya.
+  const phone = roundRect(u, v, PHONE.halfWidth, PHONE.halfHeight, PHONE.radius);
+  if (phone > 0) return color;
+  if (phone > -PHONE.stroke) return frameShade;
+  if (roundRect(u, v - SLOT.y, SLOT.halfWidth, SLOT.halfHeight, SLOT.halfHeight) <= 0) return frameShade;
+  if (roundRect(u, v - HOME_BAR.y, HOME_BAR.halfWidth, HOME_BAR.halfHeight, HOME_BAR.halfHeight) <= 0) return frameShade;
+
+  // Robot di layar, berpusat di ROBOT_Y.
+  const rv = v - ROBOT_Y;
+  const ball = lamp(u, rv - ANTENNA.top, ANTENNA.ball);
+  if (ball) return ball;
+  if (Math.abs(u) <= ANTENNA.halfWidth && rv >= ANTENNA.top && rv <= -HEAD_BOX.halfHeight) return HEAD;
+  if (roundRect(Math.abs(u) - EAR_BOX.x, rv, EAR_BOX.halfWidth, EAR_BOX.halfHeight, EAR_BOX.radius) <= 0) return EAR;
+  if (roundRect(u, rv, HEAD_BOX.halfWidth, HEAD_BOX.halfHeight, HEAD_BOX.radius) <= 0) {
+    if (roundRect(u, rv, VISOR_BOX.halfWidth, VISOR_BOX.halfHeight, VISOR_BOX.radius) > 0) {
+      return mix(HEAD_TOP, HEAD, clamp01((rv + HEAD_BOX.halfHeight) / (2 * HEAD_BOX.halfHeight)));
+    }
+    const eye = lamp(Math.abs(u) - EYE.x, rv - EYE.y, EYE.radius);
+    if (eye) return eye;
+    // Senyum: busur tipis di bawah mata.
+    const smile = Math.hypot(u, rv - 0.005);
+    if (rv > 0.03 && smile >= 0.033 && smile <= 0.045) return HEAD;
+    return VISOR;
+  }
+  return SCREEN;
 }
 
 /** Menggambar ikon sebagai piksel RGBA. Tepi dihaluskan dengan 4x4 contoh per piksel. */

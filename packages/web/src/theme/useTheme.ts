@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { applyTheme, loadThemeMode, nextThemeMode, resolveTheme, saveThemeMode, type ThemeMode } from "./theme";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -33,4 +33,19 @@ export function useTheme(): { mode: ThemeMode; cycle(): void } {
   }, []);
 
   return { mode, cycle };
+}
+
+type ThemeChoice = { mode: ThemeMode; cycle(): void };
+const ThemeContext = createContext<ThemeChoice | undefined>(undefined);
+
+/** Satu pemilik tema untuk seluruh aplikasi: tema tetap terpasang di layar mana pun, dan Pengaturan hanya mengubahnya. */
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  return createElement(ThemeContext.Provider, { value: useTheme() }, children);
+}
+
+/** Pilihan tema dari ThemeProvider. */
+export function useThemeChoice(): ThemeChoice {
+  const choice = useContext(ThemeContext);
+  if (!choice) throw new Error("useThemeChoice dipakai di luar ThemeProvider");
+  return choice;
 }

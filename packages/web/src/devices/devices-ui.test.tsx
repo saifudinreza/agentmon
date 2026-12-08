@@ -103,8 +103,8 @@ describe("layar perangkat", () => {
     await screen.findByText("Perangkat dicabut");
   });
 
-  test("beranda punya tautan ke layar perangkat", async () => {
-    renderApp("/");
+  test("tab Pengaturan punya tautan ke layar perangkat", async () => {
+    renderApp("/pengaturan");
     const link = await screen.findByRole("link", { name: "Perangkat dan akses" });
     expect(link.getAttribute("href")).toBe("/devices");
   });

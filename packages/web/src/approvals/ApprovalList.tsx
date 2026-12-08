@@ -49,16 +49,19 @@ export function ApprovalList({ entry }: { entry: RelayEntry }) {
   const machineName = (id: string) => state.machines.find((m) => m.id === id)?.name ?? entry.pairing.machines.find((m) => m.id === id)?.name ?? id;
 
   return (
-    <section aria-label={t("approval.queue.title")} className="flex flex-col gap-2.5">
-      <h2 className="flex items-center gap-2 px-1 text-[0.9375rem] font-bold text-signal">
+    // Panel kuning dengan garis fokus manga: satu-satunya tempat yang "berteriak", karena di sinilah keputusanmu ditunggu.
+    // Teks di atas kuning selalu tinta (#16161a), di tema terang maupun gelap, supaya kontrasnya tetap tinggi.
+    <section aria-label={t("approval.queue.title")} className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-line bg-signal p-3 text-[#16161a] [--c-accent:#16161a]">
+      <span aria-hidden="true" className="speed pointer-events-none absolute inset-0 opacity-70 [--c-fg:#16161a]" />
+      <h2 className="relative flex items-center gap-2 px-1 text-base">
         <span aria-hidden="true" className="relative flex size-2.5">
-          <span className="absolute inset-0 animate-ping rounded-full bg-signal opacity-60 motion-reduce:hidden" />
-          <span className="relative size-2.5 rounded-full bg-signal" />
+          <span className="absolute inset-0 animate-ping rounded-full bg-[#16161a] opacity-50 motion-reduce:hidden" />
+          <span className="relative size-2.5 rounded-full bg-[#16161a]" />
         </span>
         {t("approval.queue.title")}
-        <span className="rounded-full bg-signal-soft px-2 text-sm tabular-nums">{items.length}</span>
+        <span className="rounded-full bg-[#16161a] px-2 font-sans text-sm font-bold text-[#ffd400] tabular-nums">{items.length}</span>
       </h2>
-      <ul className="flex flex-col gap-2.5">
+      <ul className="relative flex flex-col gap-2.5">
         {items.map((approval) => {
           const left = remainingMs(approval, now);
           const level = approval.risk?.level;
@@ -69,16 +72,21 @@ export function ApprovalList({ entry }: { entry: RelayEntry }) {
               <Link
                 to={approvalPath(approval.machineId, approval.approvalId)}
                 aria-label={`${t("approval.queue.item", { tool: approval.toolName })}. ${t("approval.remaining", { time: formatRemaining(left) })}`}
-                className={`relative flex flex-col gap-2 overflow-hidden rounded-2xl border bg-surface px-4 pt-3.5 pb-4 shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset] transition-transform active:scale-[0.985] ${level === "high" ? "border-danger/50" : "border-signal/35"}`}
+                className={`relative flex flex-col gap-2 overflow-hidden rounded-2xl border bg-surface px-4 pt-3.5 pb-4 text-fg transition-transform active:scale-[0.985] motion-reduce:transition-none ${level === "high" ? "border-danger" : "border-line"}`}
               >
                 <span className="flex items-center justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-[1.0625rem] font-bold">{cleanLine(approval.toolName, 60)}</span>
                     {level ? <RiskBadge level={level} /> : null}
                   </span>
-                  <span className={`shrink-0 text-sm font-semibold tabular-nums ${urgent ? "text-danger" : "text-signal"}`}>{t("approval.remaining", { time: formatRemaining(left) })}</span>
+                  <span className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-sm font-bold tabular-nums ${urgent ? "bg-danger text-bg" : "bg-fg text-bg"}`}>{t("approval.remaining", { time: formatRemaining(left) })}</span>
                 </span>
-                {target && <span className="line-clamp-4 rounded-lg bg-bg/70 px-2.5 py-1.5 font-mono text-[0.875rem] whitespace-pre-wrap text-fg wrap-anywhere">{target}</span>}
+                {/* Balon kata: yang diminta agent, dengan ekor menunjuk ke nama laptop di bawahnya. */}
+                {target && (
+                  <span className="bubble mb-3 px-3 py-2">
+                    <span className="line-clamp-4 font-mono text-[0.875rem] whitespace-pre-wrap text-fg wrap-anywhere">{target}</span>
+                  </span>
+                )}
                 {approval.risk?.reasons[0] && <span className="text-sm text-muted">{cleanLine(approval.risk.reasons[0].message, 120)}</span>}
                 <span className="flex items-center justify-between gap-3 text-xs text-muted">
                   <span className="truncate">{machineName(approval.machineId)}</span>

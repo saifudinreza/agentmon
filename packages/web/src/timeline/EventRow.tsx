@@ -11,7 +11,7 @@ import { formatClock } from "./format";
 const TONE_DOT: Record<Tone, string> = {
   neutral: "bg-muted",
   ok: "bg-ok",
-  warn: "bg-signal",
+  warn: "bg-signal ring-2 ring-fg",
   bad: "bg-danger",
   info: "bg-info",
 };

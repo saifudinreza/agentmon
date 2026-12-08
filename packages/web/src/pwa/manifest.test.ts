@@ -55,7 +55,7 @@ describe("manifest: syarat agar bisa dipasang", () => {
   test("warna tema dan latar sama dengan tema gelap aplikasi, supaya layar pembuka tidak berkedip", () => {
     expect(manifest.theme_color).toBe(THEME_COLOR);
     expect(manifest.background_color).toBe(BACKGROUND_COLOR);
-    expect(THEME_COLOR).toBe(THEME_COLORS.dark);
+    expect(THEME_COLOR).toBe(THEME_COLORS.light);
   });
 });
 

@@ -41,51 +41,63 @@
 
   --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  /* Huruf judul gaya manga. Hanya satu ketebalan: jangan ditebalkan palsu (lihat h1, h2 di bawah). */
+  --font-display: "Dela Gothic One", var(--font-sans);
 }
 
-/* Tema utama. Juga dipakai bila atribut belum terpasang. */
-:root,
-[data-theme="dark"] {
-  color-scheme: dark;
-  --c-bg: #13151d;
-  --c-surface: #1a1d28;
-  --c-raised: #232735;
-  --c-fg: #ece8df;
-  --c-muted: #9c9fb0;
-  --c-line: #2c3143;
-  --c-accent: #a8b0ff;
-  --c-accent-soft: #262a46;
-  --c-signal: #f2bd55;
-  --c-signal-soft: #302817;
-  --c-warn-bg: #302817;
-  --c-warn-fg: #f6d895;
-  --c-danger: #ff8f80;
-  --c-danger-soft: #3a1f22;
-  --c-ok: #7fd6a2;
-  --c-warn: #f2bd55;
-  --c-info: #8ec3ff;
-  --c-on-accent: #161833;
+/* Panel manga bersudut tegas; tombol dan kolom isian sedikit membulat agar tetap enak disentuh. */
+@theme {
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
 }
+
+/* Tema utama: KERTAS manga (#145). Tinta hampir hitam di atas kertas, garis tinta penuh, kuning hanya untuk yang
+   menunggu keputusan. Juga dipakai bila atribut belum terpasang. */
+:root,
 [data-theme="light"] {
   color-scheme: light;
-  --c-bg: #f3f2ee;
-  --c-surface: #fcfbf8;
-  --c-raised: #ebe9e3;
-  --c-fg: #1d1e2a;
-  --c-muted: #5c5e6e;
-  --c-line: #dcdad2;
-  --c-accent: #4a52c4;
-  --c-accent-soft: #e4e5f8;
-  --c-signal: #875400;
-  --c-signal-soft: #f8ebcf;
-  --c-warn-bg: #f8ebcf;
-  --c-warn-fg: #6b4300;
-  --c-danger: #b3261e;
-  --c-danger-soft: #f9e1dd;
-  --c-ok: #17663c;
-  --c-warn: #875400;
-  --c-info: #2958b8;
-  --c-on-accent: #ffffff;
+  --c-bg: #f7f6f2;
+  --c-surface: #ffffff;
+  --c-raised: #ecebe6;
+  --c-fg: #16161a;
+  --c-muted: #4a4a52;
+  --c-line: #16161a;
+  --c-accent: #16161a;
+  /* Pilihan aktif (chip alasan, langkah panduan) diberi latar kuning muda supaya beda dari yang tidak dipilih. */
+  --c-accent-soft: #fff3a8;
+  --c-signal: #ffd400;
+  --c-signal-soft: #fff3a8;
+  --c-warn-bg: #fff3a8;
+  --c-warn-fg: #4d3900;
+  --c-danger: #c4161c;
+  --c-danger-soft: #fde2df;
+  --c-ok: #146c3a;
+  --c-warn: #8a5a00;
+  --c-info: #1d4fb8;
+  --c-on-accent: #ffd400;
+}
+/* TINTA: versi gelap untuk malam hari. Garis dan teks kertas di atas tinta, kuning tetap untuk yang menunggu. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #131316;
+  --c-surface: #1c1c21;
+  --c-raised: #27272e;
+  --c-fg: #f3f1ea;
+  --c-muted: #aeaeb8;
+  --c-line: #d9d6cc;
+  --c-accent: #ffd400;
+  --c-accent-soft: #2e2a12;
+  --c-signal: #ffd400;
+  --c-signal-soft: #2e2a12;
+  --c-warn-bg: #2e2a12;
+  --c-warn-fg: #ffe680;
+  --c-danger: #ff7b70;
+  --c-danger-soft: #3a1a1a;
+  --c-ok: #6fdc9b;
+  --c-warn: #ffd400;
+  --c-info: #8ec3ff;
+  --c-on-accent: #131316;
 }
 
 html,
@@ -113,6 +125,18 @@ h2,
 h3 {
   text-wrap: balance;
   letter-spacing: -0.01em;
+}
+
+/* Judul layar dan panel memakai huruf manga. h3 tetap huruf biasa (label kecil, isi panjang).
+   Di lapisan base, supaya kelas seperti font-mono pada judul tetap berlaku. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-synthesis: none;
+    letter-spacing: 0;
+  }
 }
 
 button {
@@ -219,4 +243,57 @@ textarea:focus-visible {
    browser menyisakan ruang setinggi bilah supaya elemen itu tidak tersembunyi di baliknya (WCAG 2.4.11). */
 html:has(.decision-bar) {
   scroll-padding-bottom: 9rem;
+}
+
+/* ===== Gaya manga (#145) ===== */
+
+/* Garis tinta: lebih tebal dari garis rambut bawaan, supaya panel terbaca seperti panel komik. */
+@layer utilities {
+  .border {
+    border-width: 2px;
+  }
+  .border-t {
+    border-top-width: 1.5px;
+  }
+  .border-b {
+    border-bottom-width: 1.5px;
+  }
+}
+
+/* Arsiran titik (screentone) untuk kepala panel. Bukan untuk latar teks panjang. */
+@utility tone {
+  background-image: radial-gradient(color-mix(in srgb, var(--c-fg) 55%, transparent) 0.9px, transparent 1.3px);
+  background-size: 5px 5px;
+}
+
+/* Garis fokus: HANYA di belakang izin yang menunggu keputusan, supaya mata langsung ke sana. Diam (tidak bergerak). */
+@utility speed {
+  background-image: repeating-conic-gradient(from 0deg at 85% 30%, color-mix(in srgb, var(--c-fg) 28%, transparent) 0deg 1.1deg, transparent 1.1deg 7deg);
+  -webkit-mask-image: radial-gradient(circle at 85% 30%, transparent 30%, #000 75%);
+  mask-image: radial-gradient(circle at 85% 30%, transparent 30%, #000 75%);
+}
+
+/* Balon kata: yang diminta agent. Ekornya menunjuk ke kiri bawah (ke ikon agent di bawah balon). */
+@utility bubble {
+  position: relative;
+  border: 2.5px solid var(--c-line);
+  border-radius: 1.5rem;
+  background: var(--c-surface);
+  &::after {
+    content: "";
+    position: absolute;
+    left: 1.75rem;
+    bottom: -0.8rem;
+    width: 1.25rem;
+    height: 1rem;
+    background: var(--c-surface);
+    border-right: 2.5px solid var(--c-line);
+    border-bottom: 2.5px solid var(--c-line);
+    transform: skewX(-38deg) rotate(8deg);
+  }
+}
+
+/* Menu bawah tetap di tempat: isi halaman diberi ruang supaya baris terakhir tidak tertutup. */
+html:has(.tab-bar) {
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
 }

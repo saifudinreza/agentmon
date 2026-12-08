@@ -21,6 +21,18 @@ export const id = {
   "theme.system": "Otomatis",
   "theme.light": "Terang",
   "theme.dark": "Gelap",
+  "theme.tap": "Ketuk untuk ganti",
+
+  "tab.label": "Menu utama",
+  "tab.home": "Beranda",
+  "tab.approvals": "Izin",
+  "tab.history": "Riwayat",
+  "tab.settings": "Pengaturan",
+  "tab.pending": "{count} menunggu",
+  "tabs.noMachines": "Belum ada laptop terpasang. Pasangkan dari tab Pengaturan atau ikuti panduan di Beranda.",
+  "home.sessions.all": "Lihat semua sesi ({count})",
+  "tabs.approvals.loading": "Memuat izin dari laptop.",
+  "tabs.approvals.offline": "Belum tersambung ke relay. Izin yang menunggu muncul di sini setelah tersambung lagi.",
 
   "home.machines.title": "Laptop terpasang",
   "home.machine.via": "melalui {host}",
