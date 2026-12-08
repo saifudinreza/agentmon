@@ -44,7 +44,7 @@ const PREFIX = { context: " ", add: "+", remove: "-" } as const;
 
 function HunkLines({ hunk, label }: { hunk: Hunk; label: string }) {
   return (
-    <pre tabIndex={0} aria-label={label} className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-bg p-2 font-mono text-sm" style={{ touchAction: "pan-y" }}>
+    <pre tabIndex={0} aria-label={label} className="max-h-72 overflow-y-auto rounded-xl border border-line/70 bg-bg p-2 font-mono text-[0.875rem] leading-relaxed whitespace-pre-wrap wrap-anywhere" style={{ touchAction: "pan-y" }}>
       {hunk.lines.map((line, i) => (
         <span key={i} className={`block ${lineClass(line.type)}`}>
           {PREFIX[line.type]} {escapeUnsafe(line.text)}
@@ -191,7 +191,7 @@ export function HunkReview({
                 <button type="button" onClick={() => setConfirmingApprove(false)} className="min-h-12 rounded-lg border border-line px-4 font-semibold">
                   {t("hunk.confirm.back")}
                 </button>
-                <button type="button" onClick={() => choose("approve")} className="min-h-12 rounded-lg bg-danger px-4 font-semibold text-on-accent">
+                <button type="button" onClick={() => choose("approve")} className="min-h-12 rounded-lg bg-danger px-4 font-semibold text-bg">
                   {t("hunk.confirm.yes")}
                 </button>
               </div>

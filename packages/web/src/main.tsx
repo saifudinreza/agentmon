@@ -7,6 +7,9 @@ import { initE2eIfPresent, setE2eMarkers } from "./e2e/runtime";
 import { e2eMachineIds, loadPairings } from "./pairing/storage";
 import { VaultBroken } from "./e2e/VaultBroken";
 import { I18nProvider } from "./i18n/react";
+// Huruf disimpan bersama aplikasi (bukan dari Google Fonts): CSP hanya mengizinkan berkas sendiri, dan tetap jalan offline.
+import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/atkinson-hyperlegible-mono";
 import "./styles.css";
 
 const root = document.getElementById("root");

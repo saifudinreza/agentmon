@@ -46,9 +46,9 @@ function RelaySection({ entry }: { entry: RelayEntry }) {
 
   if (state.status === "revoked") {
     return (
-      <section role="alert" className="rounded-2xl border border-line bg-surface p-4 text-muted">
-        <p className="font-semibold text-fg">{t("conn.revoked")}</p>
-        <p className="mt-1 text-sm">{t("conn.revoked.body")}</p>
+      <section role="alert" className="rounded-2xl border border-danger/40 bg-danger-soft p-4">
+        <p className="font-bold text-danger">{t("conn.revoked")}</p>
+        <p className="mt-1 text-sm text-fg/85">{t("conn.revoked.body")}</p>
       </section>
     );
   }
@@ -60,61 +60,91 @@ function RelaySection({ entry }: { entry: RelayEntry }) {
     <>
       <ApprovalList entry={entry} />
       {state.syncError && (
-        <p role="status" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">
+        <p role="status" className="rounded-xl bg-warn-bg px-3.5 py-2.5 text-sm text-warn-fg">
           {t("sync.error")}
         </p>
       )}
       {machines.map((machine) => {
         const sessions = state.sessions[machine.id];
         return (
-          <section key={`${host}/${machine.id}`} aria-label={machine.name} className="rounded-2xl border border-line bg-surface p-4">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-lg font-semibold">{machine.name || machine.id}</h2>
-              <p className="text-sm text-muted">{state.machinesLoaded ? (machine.online ? t("machine.online") : t("machine.offline")) : ""}</p>
+          <section key={`${host}/${machine.id}`} aria-label={machine.name} className="overflow-hidden rounded-2xl border border-line bg-surface">
+            <div className="flex items-start justify-between gap-3 px-4 pt-4">
+              <div className="min-w-0">
+                <h2 className="truncate text-lg font-bold">{machine.name || machine.id}</h2>
+                <p className="truncate text-xs text-muted">{t("home.machine.via", { host })}</p>
+              </div>
+              {state.machinesLoaded && (
+                <p className={`mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${machine.online ? "bg-ok/12 text-ok" : "bg-raised text-muted"}`}>
+                  <span aria-hidden="true" className={`size-1.5 rounded-full ${machine.online ? "bg-ok" : "bg-muted"}`} />
+                  {machine.online ? t("machine.online") : t("machine.offline")}
+                </p>
+              )}
             </div>
-            <p className="text-xs text-muted">{t("home.machine.via", { host })}</p>
-            <Link to={`/p/${encodeURIComponent(machine.id)}`} className="inline-flex min-h-11 items-center text-sm underline">
-              {t("policy.link")}
-            </Link>
             {e2eStatus(machine.id) === "no-keys" && (
-              <p role="alert" className="mt-2 rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">
+              <p role="alert" className="mx-4 mt-3 rounded-xl bg-warn-bg px-3.5 py-2.5 text-sm text-warn-fg">
                 {t("home.machine.noKeys")}
               </p>
             )}
             {e2eStatus(machine.id) === "ok" && (getE2e()?.gate.stats().rejected ?? 0) + (getE2e()?.gate.stats().plaintextRejected ?? 0) > 0 && (
-              <p role="status" className="mt-2 text-xs text-muted">
+              <p role="status" className="mx-4 mt-2 text-xs text-muted">
                 {t("home.machine.rejected")}
               </p>
             )}
 
             {sessions === undefined ? (
-              <p className="mt-3 text-sm text-muted">{t("sessions.loading")}</p>
+              <p className="px-4 py-4 text-sm text-muted">{t("sessions.loading")}</p>
             ) : sessions.length === 0 ? (
-              <p className="mt-3 text-sm text-muted">{t("sessions.empty")}</p>
+              <p className="px-4 py-4 text-sm text-muted">{t("sessions.empty")}</p>
             ) : (
-              <ul className="mt-3 divide-y divide-line">
-                {sessions.slice(0, MAX_SESSIONS_SHOWN).map((session) => (
-                  <li key={session.sessionId}>
-                    <Link
-                      to={`/s/${encodeURIComponent(machine.id)}/${encodeURIComponent(session.sessionId)}`}
-                      className="flex min-h-11 flex-col justify-center py-2 active:opacity-70"
-                    >
-                      <span className="flex items-baseline justify-between gap-3">
-                        <span className="font-medium">{t(`session.agent.${session.agent}`)}</span>
-                        <span className={`text-xs ${sessionState(session) === "active" ? "text-ok" : "text-muted"}`}>{t(`session.status.${sessionState(session)}`)}</span>
-                      </span>
-                      <span className="text-sm text-muted">
-                        {t("session.started", { time: formatWhen(session.startedAt, locale) })} · {t("session.last", { time: formatWhen(session.lastEventAt, locale) })}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+              <ul className="mt-3 border-t border-line">
+                {sessions.slice(0, MAX_SESSIONS_SHOWN).map((session) => {
+                  const status = sessionState(session);
+                  return (
+                    <li key={session.sessionId} className="border-b border-line/60 last:border-b-0">
+                      <Link
+                        to={`/s/${encodeURIComponent(machine.id)}/${encodeURIComponent(session.sessionId)}`}
+                        className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-raised"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`size-2 shrink-0 rounded-full ${status === "active" ? "bg-ok shadow-[0_0_0_4px_color-mix(in_srgb,var(--c-ok)_18%,transparent)]" : "bg-muted"}`}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="flex items-baseline justify-between gap-3">
+                            <span className="font-bold">{t(`session.agent.${session.agent}`)}</span>
+                            <span className={`text-xs font-semibold ${status === "active" ? "text-ok" : "text-muted"}`}>{t(`session.status.${status}`)}</span>
+                          </span>
+                          <span className="truncate text-sm text-muted">
+                            {t("session.started", { time: formatWhen(session.startedAt, locale) })}, {t("session.last", { time: formatWhen(session.lastEventAt, locale) })}
+                          </span>
+                        </span>
+                        <span aria-hidden="true" className="chevron" />
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
+            <Link to={`/p/${encodeURIComponent(machine.id)}`} className="flex min-h-12 items-center justify-between gap-3 border-t border-line bg-bg/40 px-4 text-sm font-semibold text-accent active:bg-raised">
+              {t("policy.link")}
+              <span aria-hidden="true" className="chevron" />
+            </Link>
           </section>
         );
       })}
     </>
+  );
+}
+
+// Satu baris menu di daftar pengaturan beranda.
+function MenuLink({ to, children }: { to: string; children: string }) {
+  return (
+    <li className="border-b border-line/60 last:border-b-0">
+      <Link to={to} className="flex min-h-12 items-center justify-between gap-3 px-4 font-semibold active:bg-raised">
+        {children}
+        <span aria-hidden="true" className="chevron" />
+      </Link>
+    </li>
   );
 }
 
@@ -135,29 +165,48 @@ export function Home({ focusHeading = false }: { focusHeading?: boolean }) {
           ))}
         </>
       ) : (
-        <section className="rounded-2xl border border-line bg-surface p-6 text-center">
-          <Heading focus={focusHeading} className="text-xl font-semibold">
+        <section className="flex flex-col items-center px-4 pt-6 pb-2 text-center">
+          {/* Laptop dan HP yang belum tersambung: gambaran langkah yang diminta, bukan hiasan acak. */}
+          <svg aria-hidden="true" viewBox="0 0 120 64" className="mb-5 h-16 w-30 text-muted">
+            <rect x="6" y="8" width="58" height="38" rx="4" fill="none" stroke="currentColor" strokeWidth="2" />
+            <path d="M0 52h70" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <rect x="90" y="10" width="26" height="46" rx="5" fill="none" stroke="var(--c-accent)" strokeWidth="2" />
+            <path d="M68 30h18" stroke="var(--c-accent)" strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" />
+            <rect x="24" y="18" width="22" height="18" rx="2" fill="none" stroke="var(--c-accent)" strokeWidth="2" />
+          </svg>
+          <Heading focus={focusHeading} className="text-2xl font-bold">
             {t("empty.title")}
           </Heading>
-          <p className="mt-2 text-muted">{t("empty.body")}</p>
+          {/* Tiga langkah berurutan: memang sebuah urutan, jadi diberi nomor. */}
+          <ol className="mt-5 flex w-full max-w-sm flex-col gap-2 text-left">
+            {(["empty.step.install", "empty.step.pair", "empty.step.scan"] as const).map((key, i) => (
+              <li key={key} className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3">
+                <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent">
+                  {i + 1}
+                </span>
+                <span className="pt-0.5 text-[0.9375rem]">{t(key)}</span>
+              </li>
+            ))}
+          </ol>
+          <Link to="/panduan" className="mt-4 inline-flex min-h-12 w-full max-w-sm items-center justify-center rounded-xl bg-accent px-4 font-bold text-on-accent active:opacity-80">
+            {t("empty.guide")}
+          </Link>
         </section>
       )}
 
       {/* Satu browser hanya bisa berlangganan ke satu kunci, jadi notifikasi terhubung ke relay pertama. */}
       {hasMachines && entries[0] && <NotificationsSection key={entries[0].pairing.relayUrl} entry={entries[0]} />}
 
+      {/* Tanpa laptop, panduan sudah ditawarkan sebagai tombol utama di atas. */}
       {hasMachines && (
-        <Link to="/devices" className="inline-flex min-h-11 items-center self-start text-sm underline">
-          {t("devices.link")}
-        </Link>
+        <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
+          <MenuLink to="/devices">{t("devices.link")}</MenuLink>
+          <MenuLink to="/panduan">{t("guide.link")}</MenuLink>
+        </ul>
       )}
 
-      <Link to="/panduan" className="inline-flex min-h-11 items-center self-start text-sm underline">
-        {t("guide.link")}
-      </Link>
-
       <section className="rounded-2xl border border-line bg-surface p-4">
-        <h2 className="text-lg font-semibold">{t("home.pair.title")}</h2>
+        <h2 className="text-lg font-bold">{t("home.pair.title")}</h2>
         <p className="mt-1 mb-4 text-sm text-muted">{t("home.pair.body")}</p>
         <PasteLinkForm onLink={startPairing} />
       </section>

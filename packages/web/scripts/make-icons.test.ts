@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import { afterEach, describe, expect, test } from "vitest";
-import { encodePng, ICONS, renderIconPixels, writeIcons } from "./make-icons";
+import { BG_TOP, encodePng, ICONS, renderIconPixels, writeIcons } from "./make-icons";
 
 const pixel = (rgba: Uint8Array, size: number, x: number, y: number) => {
   const o = (Math.floor(y) * size + Math.floor(x)) * 4;
@@ -13,12 +13,13 @@ const pixel = (rgba: Uint8Array, size: number, x: number, y: number) => {
 describe("renderIconPixels", () => {
   const size = 128;
 
-  test("ikon biasa: sudut transparan, tengah-tepi berlatar teal", () => {
+  test("ikon biasa: sudut transparan, tepi atas berlatar indigo (awal gradasi)", () => {
     const rgba = renderIconPixels(size, { cornerRadius: 0.22, glyphScale: 1, opaqueCorners: false });
     expect(pixel(rgba, size, 0, 0).a).toBe(0); // sudut terpotong
     expect(pixel(rgba, size, size - 1, size - 1).a).toBe(0);
-    const edge = pixel(rgba, size, 64, 4);
-    expect(edge).toMatchObject({ r: 0x0f, g: 0x76, b: 0x6e, a: 255 });
+    const edge = pixel(rgba, size, 64, 0);
+    expect(edge.a).toBe(255);
+    for (const [i, channel] of (["r", "g", "b"] as const).entries()) expect(Math.abs(edge[channel] - (BG_TOP[i] as number))).toBeLessThanOrEqual(2);
   });
 
   test("ikon maskable dan iOS: memenuhi seluruh kotak, tidak ada piksel transparan", () => {
@@ -31,22 +32,32 @@ describe("renderIconPixels", () => {
     }
   });
 
-  test("logo putih tergambar di bagian tengah", () => {
+  test("mata tergambar di tengah: iris kuning di sekitar pupil, kelopak lavender di sisi", () => {
     const rgba = renderIconPixels(size, { cornerRadius: 0.22, glyphScale: 1, opaqueCorners: false });
-    // Titik di tengah garis datar kiri logo (0.17..0.35, 0.55).
-    expect(pixel(rgba, size, 0.26 * size, 0.55 * size)).toMatchObject({ r: 255, g: 255, b: 255, a: 255 });
+    const iris = pixel(rgba, size, 0.5 * size - 0.09 * size, 0.5 * size); // di antara pupil dan tepi iris
+    expect(iris.r).toBeGreaterThan(180);
+    expect(iris.b).toBeLessThan(110);
+    const lid = pixel(rgba, size, 0.5 * size, 0.5 * size + 0.19 * size); // titik terbawah kelopak
+    expect(lid.b).toBeGreaterThan(200);
+    expect(lid.r).toBeGreaterThan(140);
   });
 
   test("ikon maskable: seluruh logo berada di zona aman (lingkaran 80% dari tengah)", () => {
-    const rgba = renderIconPixels(size, { cornerRadius: 0, glyphScale: 0.66, opaqueCorners: true });
+    const options = { cornerRadius: 0, glyphScale: 0.66, opaqueCorners: true };
+    const rgba = renderIconPixels(size, options);
+    const background = renderIconPixels(size, { ...options, glyph: false });
     const safeRadius = 0.4 * size; // Android menjamin lingkaran berdiameter 80% tidak terpotong
+    let glyphPixels = 0;
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        const p = pixel(rgba, size, x, y);
-        const isGlyph = p.r > 200 && p.g > 200 && p.b > 200;
-        if (isGlyph) expect(Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2), `(${x},${y})`).toBeLessThanOrEqual(safeRadius);
+        const o = (y * size + x) * 4;
+        const isGlyph = rgba[o] !== background[o] || rgba[o + 1] !== background[o + 1] || rgba[o + 2] !== background[o + 2];
+        if (!isGlyph) continue;
+        glyphPixels++;
+        expect(Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2), `(${x},${y})`).toBeLessThanOrEqual(safeRadius);
       }
     }
+    expect(glyphPixels).toBeGreaterThan(100); // pemeriksaan ini tidak kosong
   });
 
   test("tepi dihaluskan: ada piksel peralihan, bukan hanya dua warna", () => {

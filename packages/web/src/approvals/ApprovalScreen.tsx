@@ -9,11 +9,12 @@
 // Yang menentukan sah atau tidaknya keputusan adalah laptop (keputusan pertama yang berlaku, dan yang
 // kedaluwarsa ditolak). Layar ini hanya mencegah yang jelas sia-sia: tombol mati saat waktu habis, atau saat
 // keputusan sedang jalan atau sudah selesai.
-import type { FileDiff, PendingApproval } from "@agentmon/shared";
+import type { FileDiff, PendingApproval, RiskLevel } from "@agentmon/shared";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n/react";
 import type { MessageKey } from "../i18n/id";
 import { findEntryForMachine, useRelayEntries, useRelayState, type RelayEntry } from "../relay/RelayProvider";
+import { CodeBlock } from "../ui/CodeBlock";
 import { Heading } from "../ui/Heading";
 import { Link } from "../ui/Link";
 import { cleanLine } from "../timeline/describe";
@@ -39,6 +40,94 @@ const FINAL_LABEL: Record<Resolution, MessageKey> = {
 
 const MAX_COMMENT = 2000;
 
+// Arti tiap level risiko dalam kalimat biasa, dengan warna yang sama dengan lencananya.
+const LEVEL_BOX: Record<RiskLevel, string> = {
+  high: "bg-danger-soft text-fg",
+  medium: "bg-signal-soft text-fg",
+  low: "bg-raised text-muted",
+};
+
+// Jenis alat dikelompokkan supaya bisa dijelaskan ke orang awam tanpa istilah teknis.
+type ToolKind = "bash" | "write" | "edit" | "read" | "web" | "other";
+
+// Hanya nama alat bawaan yang dikenal persis. Mencocokkan potongan kata salah golong (alat MCP "execute_sql"
+// bukan terminal); alat yang tidak dikenal dijelaskan dengan namanya sendiri.
+const KNOWN_TOOLS: Record<string, ToolKind> = {
+  bash: "bash",
+  powershell: "bash",
+  shell: "bash",
+  local_shell: "bash",
+  exec_command: "bash",
+  write: "write",
+  edit: "edit",
+  multiedit: "edit",
+  notebookedit: "edit",
+  apply_patch: "edit",
+  read: "read",
+  notebookread: "read",
+  glob: "read",
+  grep: "read",
+  ls: "read",
+  webfetch: "web",
+  websearch: "web",
+};
+
+export function toolKind(toolName: string): ToolKind {
+  return Object.hasOwn(KNOWN_TOOLS, toolName.toLowerCase()) ? (KNOWN_TOOLS[toolName.toLowerCase()] as ToolKind) : "other";
+}
+
+const KIND_ICON: Record<ToolKind, ReactNode> = {
+  bash: <path d="M4 6.5l4 3.5-4 3.5M10 15h6" />,
+  write: <><path d="M6 2.5h6l4 4v11H6z" /><path d="M11 9.5v5M8.5 12h5" /></>,
+  edit: <><path d="M4 16l1-4 8.5-8.5 3 3L8 15z" /><path d="M11.5 5.5l3 3" /></>,
+  read: <><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" /><circle cx="10" cy="10" r="2.3" /></>,
+  web: <><circle cx="10" cy="10" r="7.5" /><path d="M2.5 10h15M10 2.5c2.2 2.2 2.2 12.8 0 15M10 2.5c-2.2 2.2-2.2 12.8 0 15" /></>,
+  other: <><circle cx="10" cy="10" r="2.5" /><path d="M10 2.5v2.5M10 15v2.5M2.5 10H5M15 10h2.5M4.7 4.7l1.8 1.8M13.5 13.5l1.8 1.8M4.7 15.3l1.8-1.8M13.5 6.5l1.8-1.8" /></>,
+};
+
+/** Satu kalimat yang menjelaskan permintaan dengan bahasa sehari-hari, untuk pengguna yang bukan programmer. */
+function PlainExplanation({ toolName }: { toolName: string }) {
+  const { t } = useI18n();
+  const kind = toolKind(toolName);
+  return (
+    <p className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-[0.9375rem]">
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 size-5 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        {KIND_ICON[kind]}
+      </svg>
+      <span>{kind === "other" ? t("approval.plain.other", { tool: cleanLine(toolName, 40) }) : t(`approval.plain.${kind}`)}</span>
+    </p>
+  );
+}
+
+// Alasan penolakan siap pakai: orang awam tidak perlu merangkai kalimat untuk agent.
+const QUICK_REASONS = ["approval.reason.delete", "approval.reason.ask", "approval.reason.safer", "approval.reason.wait"] as const;
+
+/**
+ * Menambah alasan siap pakai ke BELAKANG teks yang sudah ada (tidak pernah menimpa ketikan pengguna), atau
+ * mencabut alasan itu saja bila sudah ada. Hasil tidak melebihi batas panjang kolom.
+ */
+export function toggleReason(current: string, reason: string): string {
+  if (current.includes(reason)) {
+    return current
+      .replace(reason, "")
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/\n{2,}/g, "\n")
+      .trim();
+  }
+  const base = current.trimEnd();
+  const next = base === "" ? reason : `${base} ${reason}`;
+  return next.length > MAX_COMMENT ? current : next;
+}
+
+/** Getaran singkat sebagai tanda keputusan terkirim (hanya di HP yang mendukung; diam bila tidak). */
+function buzz(pattern: number | number[]) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // diabaikan: hanya kenyamanan
+  }
+}
+
 export function ApprovalScreen({ machineId, approvalId, focusHeading = false }: { machineId: string; approvalId: string; focusHeading?: boolean }) {
   const { t } = useI18n();
   const entries = useRelayEntries();
@@ -59,7 +148,7 @@ export function ApprovalScreen({ machineId, approvalId, focusHeading = false }: 
 function BackLink() {
   const { t } = useI18n();
   return (
-    <Link to="/" className="inline-flex min-h-11 items-center self-start text-sm text-muted underline">
+    <Link to="/" className="back-link">
       {t("approval.back")}
     </Link>
   );
@@ -68,19 +157,15 @@ function BackLink() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="rounded-2xl border border-line bg-surface p-4">
-      <h3 className="text-sm font-semibold text-muted">{title}</h3>
-      <div className="mt-2">{children}</div>
+      <h3 className="text-sm font-bold text-muted">{title}</h3>
+      <div className="mt-2.5">{children}</div>
     </section>
   );
 }
 
-// Teks yang harus terbaca UTUH: dibungkus (tidak melebar ke samping), bisa digulir bila sangat panjang, dan bisa dipilih.
+// Teks yang harus terbaca UTUH: dibungkus (tidak melebar ke samping), bisa digulir bila sangat panjang, bisa disalin.
 function Pre({ children, label }: { children: ReactNode; label: string }) {
-  return (
-    <pre tabIndex={0} aria-label={label} className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-bg p-3 font-mono text-sm">
-      {children}
-    </pre>
-  );
+  return <CodeBlock label={label}>{children}</CodeBlock>;
 }
 
 // Perintah shell; bagian berbahaya disorot hanya bila risikonya sedang atau tinggi. Dihitung sekali per teks (layar dirender ulang tiap detik).
@@ -91,7 +176,7 @@ function CommandText({ value, highlight }: { value: string; highlight: boolean }
     <>
       {pieces.map((piece, i) =>
         piece.danger ? (
-          <mark key={i} className="rounded bg-warn-bg px-0.5 font-semibold text-warn-fg underline decoration-2">
+          <mark key={i} className="rounded bg-danger-soft px-0.5 font-bold text-danger underline decoration-2 underline-offset-2">
             {piece.text}
           </mark>
         ) : (
@@ -242,24 +327,28 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
   return (
     <div className="flex flex-col gap-3">
       <BackLink />
-      <header>
-        <Heading focus={focusHeading} className="text-xl font-semibold">
+      <header className="flex flex-col gap-2 pb-1">
+        <p className="text-sm text-muted">{t("approval.from", { machine: machineName })}</p>
+        <Heading focus={focusHeading} className="text-2xl leading-tight font-bold break-words">
           {t("approval.screen.title", { tool: cleanLine(approval.toolName, 60) })}
         </Heading>
-        <p className="mt-1 text-sm text-muted">{t("approval.from", { machine: machineName })}</p>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
-          <span className={`tabular-nums ${expired ? "font-semibold text-danger" : left < 60_000 ? "text-danger" : "text-muted"}`}>
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <span className={`rounded-full px-2.5 py-0.5 font-bold tabular-nums ${expired || left < 60_000 ? "bg-danger-soft text-danger" : "bg-signal-soft text-signal"}`}>
             {expired ? t("approval.expired") : t("approval.remaining", { time: formatRemaining(left) })}
           </span>
           {level && <RiskBadge level={level} />}
         </p>
-        {approval.summary && <p className="mt-1 text-sm">{cleanLine(approval.summary, 200)}</p>}
-        {approval.risk?.reasons.map((reason) => (
-          <p key={reason.code} className="text-sm text-muted">
-            {cleanLine(reason.message, 160)}
-          </p>
-        ))}
-        {level && <p className="mt-1 text-xs text-muted">{t("approval.risk.note")}</p>}
+        <PlainExplanation toolName={approval.toolName} />
+        {level && <p className={`rounded-xl px-3.5 py-2.5 text-sm ${LEVEL_BOX[level]}`}>{t(`approval.level.${level}`)}</p>}
+        {approval.summary && <p className="text-[0.9375rem]">{cleanLine(approval.summary, 200)}</p>}
+        {approval.risk && approval.risk.reasons.length > 0 && (
+          <ul className={`flex flex-col gap-1 border-l-2 pl-3 text-sm ${level === "high" ? "border-danger" : "border-signal"}`}>
+            {approval.risk.reasons.map((reason) => (
+              <li key={reason.code}>{cleanLine(reason.message, 160)}</li>
+            ))}
+          </ul>
+        )}
+        {level && <p className="text-xs text-muted">{t("approval.risk.note")}</p>}
       </header>
 
       {approval.truncated && (
@@ -312,14 +401,14 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
             }}
           />
         ) : (
-          <button type="button" onClick={() => setHunkMode(true)} className="min-h-12 rounded-lg border border-line bg-surface px-4 font-semibold">
+          <button type="button" onClick={() => setHunkMode(true)} className="min-h-12 rounded-xl border border-accent/40 bg-accent-soft px-4 font-bold text-accent active:opacity-80">
             {t("hunk.start")}
           </button>
         )
       )}
 
       <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-        <label htmlFor={textareaId} className="text-sm font-medium">
+        <label htmlFor={textareaId} className="text-sm font-bold">
           {t("approval.comment.label")}
         </label>
         <textarea
@@ -330,56 +419,30 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
           disabled={!canDecide}
           onChange={(event) => setComment(event.target.value)}
           aria-describedby="approval-comment-hint"
-          className="w-full rounded-lg border border-line bg-bg p-3 text-base text-fg disabled:opacity-60"
+          className="w-full rounded-xl border border-line bg-bg p-3 text-base text-fg placeholder:text-muted disabled:opacity-60"
         />
         <p id="approval-comment-hint" className="text-xs text-muted">
           {t("approval.comment.hint")}
         </p>
-        <div className="mt-1 grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            disabled={!canDecide}
-            onClick={() => entry.store.decide(machineId, approvalId, "deny", comment)}
-            className="min-h-12 rounded-lg border border-danger px-4 font-semibold text-danger active:opacity-80 disabled:opacity-40"
-          >
-            {t("approval.deny")}
-          </button>
-          <button
-            type="button"
-            disabled={!canApprove}
-            onClick={() => (level === "high" ? setConfirming(true) : entry.store.decide(machineId, approvalId, "approve"))}
-            className="min-h-12 rounded-lg bg-accent px-4 font-semibold text-on-accent active:opacity-80 disabled:opacity-40"
-          >
-            {t("approval.approve")}
-          </button>
-        </div>
-        {confirming && canApprove && (
-          <div role="alertdialog" aria-labelledby="approval-confirm-title" aria-describedby="approval-confirm-reasons" onKeyDown={(event) => event.key === "Escape" && setConfirming(false)} className="mt-2 flex flex-col gap-2 rounded-lg border border-danger p-3">
-            <p id="approval-confirm-title" className="font-semibold text-danger">
-              {t("approval.risk.confirm.title")}
-            </p>
-            <div id="approval-confirm-reasons">
-              {approval.risk?.reasons.map((reason) => (
-                <p key={reason.code} className="text-sm">
-                  {cleanLine(reason.message, 160)}
-                </p>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <button type="button" ref={cancelRef} onClick={() => setConfirming(false)} className="min-h-12 rounded-lg border border-line px-4 font-semibold">
-                {t("approval.risk.confirm.back")}
-              </button>
-              <button
-                type="button"
-                disabled={!armed}
-                onClick={() => {
-                  setConfirming(false);
-                  entry.store.decide(machineId, approvalId, "approve");
-                }}
-                className="min-h-12 rounded-lg bg-danger px-4 font-semibold text-on-accent active:opacity-80 disabled:opacity-40"
-              >
-                {t("approval.risk.confirm.yes")}
-              </button>
+        {canDecide && (
+          <div className="mt-1 flex flex-col gap-2">
+            <p className="text-xs font-bold text-muted">{t("approval.reasons.label")}</p>
+            <div className="flex flex-wrap gap-2">
+              {QUICK_REASONS.map((key) => {
+                const text = t(key);
+                const chosen = comment.includes(text);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={chosen}
+                    onClick={() => setComment((current) => toggleReason(current, text))}
+                    className={`min-h-10 rounded-full border px-3.5 text-left text-sm transition-colors active:scale-[0.97] ${chosen ? "border-accent bg-accent-soft font-bold text-accent" : "border-line bg-bg text-fg"}`}
+                  >
+                    {text}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -388,24 +451,108 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
       {/* Status keputusan dan penjelasan; diumumkan ke pembaca layar setiap kali berubah. */}
       <div aria-live="polite" role="status" className="min-h-6">
         {decisionText ? (
-          <p className={`rounded-lg px-3 py-2 text-sm ${decisionText.tone === "bad" ? "bg-warn-bg text-danger" : decisionText.tone === "warn" ? "bg-warn-bg text-warn-fg" : "bg-surface text-fg"}`}>{decisionText.text}</p>
+          <p
+            className={`rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+              decisionText.tone === "bad" ? "bg-danger-soft text-danger" : decisionText.tone === "warn" ? "bg-warn-bg text-warn-fg" : decisionText.tone === "ok" ? "bg-ok/12 text-ok" : "bg-accent-soft text-fg"
+            }`}
+          >
+            {decisionText.text}
+          </p>
         ) : expired && resolution === undefined ? (
-          <p className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">{t("approval.status.expired")}</p>
+          <p className="rounded-xl bg-warn-bg px-3.5 py-2.5 text-sm text-warn-fg">{t("approval.status.expired")}</p>
         ) : resolution !== undefined ? (
-          <p className="rounded-lg bg-surface px-3 py-2 text-sm">{t("approval.resolved", { status: t(FINAL_LABEL[resolution]).toLowerCase() })}</p>
+          <p className="rounded-xl bg-raised px-3.5 py-2.5 text-sm">{t("approval.resolved", { status: t(FINAL_LABEL[resolution]).toLowerCase() })}</p>
         ) : null}
         {decision?.phase === "queued" && (
-          <button type="button" onClick={() => entry.store.cancelQueued(machineId, approvalId)} className="mt-2 min-h-11 rounded-lg border border-line bg-surface px-4 text-sm">
+          <button type="button" onClick={() => entry.store.cancelQueued(machineId, approvalId)} className="mt-2 min-h-11 rounded-xl border border-line bg-surface px-4 text-sm font-semibold">
             {t("approval.queue.cancel")}
           </button>
         )}
         {state.status !== "online" && canDecide && <p className="mt-2 text-sm text-muted">{t("approval.queue.hint")}</p>}
         {decision?.phase === "failed" && pending && !expired && (
-          <button type="button" onClick={() => entry.store.decide(machineId, approvalId, decision.decision, decision.decision === "deny" ? comment : undefined, decision.hunks)} className="mt-2 min-h-11 rounded-lg border border-line bg-surface px-4 text-sm">
+          <button type="button" onClick={() => entry.store.decide(machineId, approvalId, decision.decision, decision.decision === "deny" ? comment : undefined, decision.hunks)} className="mt-2 min-h-11 rounded-xl border border-line bg-surface px-4 text-sm font-semibold">
             {t("approval.retry")}
           </button>
         )}
       </div>
+
+      {/* Tombol keputusan menempel di bawah layar: terjangkau jempol tanpa menggulir isi permintaan yang panjang.
+          Tombol tetap tampil (mati) saat keputusan tidak mungkin lagi; alasannya terbaca di status di atasnya. */}
+      {/* Selama "Tinjau per bagian", keputusan diambil di kartu bagian itu sendiri: bilah ini disembunyikan supaya tidak
+          ada dua tombol Tolak dan Setujui tidak menyetujui seluruh berkas tanpa sengaja. */}
+      {!hunkMode && (
+      <div className="decision-bar sticky bottom-0 z-10 -mx-4 mt-1 border-t border-line bg-bg/90 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
+          {confirming && canApprove && (
+            <div
+              role="alertdialog"
+              aria-labelledby="approval-confirm-title"
+              aria-describedby="approval-confirm-reasons"
+              onKeyDown={(event) => event.key === "Escape" && setConfirming(false)}
+              className="mb-3 flex flex-col gap-2 rounded-2xl border border-danger/60 bg-danger-soft p-3.5"
+            >
+              <p id="approval-confirm-title" className="font-bold text-danger">
+                {t("approval.risk.confirm.title")}
+              </p>
+              <div id="approval-confirm-reasons">
+                {approval.risk?.reasons.map((reason) => (
+                  <p key={reason.code} className="text-sm">
+                    {cleanLine(reason.message, 160)}
+                  </p>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" ref={cancelRef} onClick={() => setConfirming(false)} className="min-h-12 rounded-xl border border-line bg-surface px-4 font-bold">
+                  {t("approval.risk.confirm.back")}
+                </button>
+                <button
+                  type="button"
+                  disabled={!armed}
+                  onClick={() => {
+                    setConfirming(false);
+                    buzz([20, 40, 20]);
+                    entry.store.decide(machineId, approvalId, "approve");
+                  }}
+                  className="min-h-12 rounded-xl bg-danger px-4 font-bold text-bg transition-opacity active:opacity-80 disabled:opacity-40"
+                >
+                  {t("approval.risk.confirm.yes")}
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              disabled={!canDecide}
+              aria-describedby="approval-deny-hint"
+              onClick={() => {
+                buzz(40);
+                entry.store.decide(machineId, approvalId, "deny", comment);
+              }}
+              className="min-h-13 rounded-xl border border-danger/60 bg-danger-soft px-4 text-[1.0625rem] font-bold text-danger active:opacity-80 disabled:opacity-40"
+            >
+              {t("approval.deny")}
+            </button>
+            <button
+              type="button"
+              disabled={!canApprove}
+              aria-describedby="approval-approve-hint"
+              onClick={() => {
+                if (level === "high") return setConfirming(true);
+                buzz([20, 40, 20]);
+                entry.store.decide(machineId, approvalId, "approve");
+              }}
+              className="min-h-13 rounded-xl bg-accent px-4 text-[1.0625rem] font-bold text-on-accent active:opacity-80 disabled:opacity-40"
+            >
+              {t("approval.approve")}
+            </button>
+          </div>
+          {/* Akibat tiap tombol, dalam kalimat biasa, tepat di bawahnya. */}
+          <div className="mt-1.5 grid grid-cols-2 gap-3 text-center text-xs text-muted">
+            <span id="approval-deny-hint">{t("approval.deny.hint")}</span>
+            <span id="approval-approve-hint">{t("approval.approve.hint")}</span>
+          </div>
+      </div>
+      )}
     </div>
   );
 }

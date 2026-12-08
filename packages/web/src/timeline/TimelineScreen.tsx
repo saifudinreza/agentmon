@@ -38,7 +38,7 @@ export function TimelineScreen({ machineId, sessionId, focusHeading = false }: {
 function BackLink() {
   const { t } = useI18n();
   return (
-    <Link to="/" className="inline-flex min-h-11 items-center self-start text-sm text-muted underline">
+    <Link to="/" className="back-link">
       {t("timeline.back")}
     </Link>
   );
@@ -64,13 +64,18 @@ function TimelineBody({ entry, machineId, sessionId, focusHeading }: { entry: Re
   return (
     <div className="flex flex-col gap-3">
       <BackLink />
-      <header>
-        <Heading focus={focusHeading} className="text-xl font-semibold">
+      <header className="flex flex-col gap-2 pb-1">
+        <Heading focus={focusHeading} className="text-2xl leading-tight font-bold">
           {agentLabel ? t("timeline.title", { agent: agentLabel }) : t("timeline.titleUnknown")}
         </Heading>
-        <p className="mt-1 text-sm text-muted">
-          {summary ? `${t(`session.status.${sessionState(summary)}`)} · ${t("session.started", { time: formatWhen(summary.startedAt, locale) })} · ` : ""}
-          {t("timeline.count", { count: events.length })}
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+          {summary && (
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${sessionState(summary) === "active" ? "bg-ok/12 text-ok" : "bg-raised text-muted"}`}>
+              {t(`session.status.${sessionState(summary)}`)}
+            </span>
+          )}
+          {summary && <span>{t("session.started", { time: formatWhen(summary.startedAt, locale) })}</span>}
+          <span>{t("timeline.count", { count: events.length })}</span>
         </p>
       </header>
 

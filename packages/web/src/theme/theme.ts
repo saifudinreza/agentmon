@@ -2,7 +2,8 @@
 // FILE INI: logika tema terang/gelap = "SAKLAR LAMPU" aplikasi.
 // =====================================================================================
 //
-// Tiga pilihan pengguna: ikuti pengaturan HP ("system", bawaan), selalu terang, atau selalu gelap.
+// Tiga pilihan pengguna: ikuti pengaturan HP ("system"), selalu terang, atau selalu gelap ("dark", bawaan:
+// tema gelap adalah tema utama aplikasi).
 // Hasil akhirnya hanya dua: "light" atau "dark", yang dipasang sebagai atribut data-theme di <html>;
 // CSS (styles.css) memilih warna berdasarkan atribut itu.
 //
@@ -12,21 +13,24 @@ export const THEME_MODES = ["system", "light", "dark"] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 export type ResolvedTheme = "light" | "dark";
 
+/** Pilihan bila pengguna belum pernah memilih: gelap, tema utama aplikasi. */
+export const DEFAULT_THEME_MODE: ThemeMode = "dark";
+
 export const THEME_STORAGE_KEY = "agentmon.theme";
 // Warna bilah status browser. Harus sama dengan latar di styles.css.
-export const THEME_COLORS: Record<ResolvedTheme, string> = { dark: "#0b0f14", light: "#f6f7f9" };
+export const THEME_COLORS: Record<ResolvedTheme, string> = { dark: "#13151d", light: "#f3f2ee" };
 
 export function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === "string" && (THEME_MODES as readonly string[]).includes(value);
 }
 
-/** Pilihan yang tersimpan, atau "system" bila belum ada atau penyimpanan tidak bisa dipakai. */
+/** Pilihan yang tersimpan, atau "dark" bila belum ada atau penyimpanan tidak bisa dipakai. */
 export function loadThemeMode(storage: Pick<Storage, "getItem"> | undefined): ThemeMode {
   try {
     const saved = storage?.getItem(THEME_STORAGE_KEY);
-    return isThemeMode(saved) ? saved : "system";
+    return isThemeMode(saved) ? saved : DEFAULT_THEME_MODE;
   } catch {
-    return "system";
+    return DEFAULT_THEME_MODE;
   }
 }
 

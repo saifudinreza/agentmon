@@ -287,3 +287,109 @@ describe("diff di layar keputusan (penampil dimuat belakangan)", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+describe("bantuan untuk pengguna awam", () => {
+  test("antrean kosong: kartu menjelaskan tidak ada yang perlu diputuskan (bukan region antrean)", async () => {
+    renderApp();
+    await sync();
+    expect(screen.getByText("Tidak ada yang perlu diputuskan")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Menunggu keputusan" })).toBeNull();
+  });
+
+  test("layar keputusan menjelaskan permintaan dan level risiko dengan kalimat biasa", async () => {
+    relay.data.approvals = [pending("a1", { risk: { level: "high", reasons: [] } })];
+    renderApp("/a/m1/a1");
+    await sync();
+    expect(screen.getByText("Agent ingin menjalankan perintah di terminal laptop Anda.")).toBeTruthy();
+    expect(screen.getByText(/sulit dibatalkan/)).toBeTruthy();
+    // Akibat tiap tombol dibacakan sebagai keterangan, tanpa mengubah namanya.
+    expect(screen.getByRole("button", { name: "Tolak" }).getAttribute("aria-describedby")).toBe("approval-deny-hint");
+    expect(document.getElementById("approval-deny-hint")?.textContent).toBe("Agent berhenti dan membaca alasan Anda");
+  });
+
+  test("alat yang tidak dikenal tetap dijelaskan dengan namanya", async () => {
+    relay.data.approvals = [pending("a1", { toolName: "mcp__db__query", toolInput: {} })];
+    renderApp("/a/m1/a1");
+    await sync();
+    expect(screen.getByText('Agent ingin memakai alat "mcp__db__query".')).toBeTruthy();
+  });
+
+  test("alasan siap pakai DITAMBAHKAN ke ketikan pengguna (tidak menimpanya), mengetuk lagi hanya mencabut alasan itu, dan Tolak mengirim semuanya", async () => {
+    relay.data.approvals = [pending("a1")];
+    renderApp("/a/m1/a1");
+    await sync();
+    const box = () => (screen.getByRole("textbox") as HTMLTextAreaElement).value;
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Pakai folder tmp." } });
+    const chip = screen.getByRole("button", { name: "Jangan hapus berkas apa pun." });
+    fireEvent.click(chip);
+    expect(box()).toBe("Pakai folder tmp. Jangan hapus berkas apa pun.");
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Tanya saya dulu sebelum melanjutkan." }));
+    fireEvent.click(chip);
+    expect(box()).toBe("Pakai folder tmp. Tanya saya dulu sebelum melanjutkan.");
+    expect(chip.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Tolak" }));
+    expect((sent[0]?.body as Record<string, unknown>).comment).toBe("Pakai folder tmp. Tanya saya dulu sebelum melanjutkan.");
+  });
+
+  test("antrean kosong tetapi offline: tidak mengklaim 'tidak ada yang perlu diputuskan'", async () => {
+    renderApp();
+    await sync();
+    act(() => connection.onStatus("offline"));
+    expect(screen.queryByText("Tidak ada yang perlu diputuskan")).toBeNull();
+  });
+
+  test("Tinjau per bagian: bilah Setujui/Tolak seluruh berkas disembunyikan selama mode itu, dan kembali setelah ditutup", async () => {
+    const hunk = (id: string, n: number) => ({
+      id,
+      oldStart: n,
+      oldLines: 1,
+      newStart: n,
+      newLines: 1,
+      lines: [
+        { type: "remove" as const, text: `lama ${n}`, oldLine: n },
+        { type: "add" as const, text: `baru ${n}`, newLine: n },
+      ],
+    });
+    relay.data.approvals = [
+      pending("a1", {
+        toolName: "Edit",
+        toolInput: { file_path: "app.ts" },
+        diff: {
+          path: "app.ts",
+          toolName: "Edit",
+          sensitive: [],
+          change: { type: "text", isNew: false, added: 2, removed: 2, format: { oldEol: "lf", newEol: "lf", oldFinalNewline: true, newFinalNewline: true }, hunks: [hunk("h1", 1), hunk("h2", 10)] },
+        },
+      }),
+    ];
+    const { container } = renderApp("/a/m1/a1");
+    await sync();
+    expect(container.querySelector(".decision-bar")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tinjau per bagian…" }));
+    expect(container.querySelector(".decision-bar")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Setujui" })).toBeNull();
+    expect(sent).toHaveLength(0);
+  });
+});
+
+describe("toolKind dan toggleReason", () => {
+  test("hanya nama alat bawaan yang dikenal; alat MCP tidak salah golong", async () => {
+    const { toolKind } = await import("./ApprovalScreen");
+    expect(toolKind("Bash")).toBe("bash");
+    expect(toolKind("apply_patch")).toBe("edit");
+    expect(toolKind("WebFetch")).toBe("web");
+    expect(toolKind("mcp__db__execute_sql")).toBe("other");
+    expect(toolKind("mcp__crm__credit_edit")).toBe("other");
+    expect(toolKind("toString")).toBe("other"); // bukan properti bawaan objek
+  });
+
+  test("toggleReason menambah di belakang, mencabut tanpa menyisakan spasi ganda, dan tidak melewati batas panjang", async () => {
+    const { toggleReason } = await import("./ApprovalScreen");
+    expect(toggleReason("", "A.")).toBe("A.");
+    expect(toggleReason("teks  ", "A.")).toBe("teks A.");
+    expect(toggleReason("x A. y", "A.")).toBe("x y");
+    const full = "z".repeat(1999);
+    expect(toggleReason(full, "A.")).toBe(full);
+  });
+});

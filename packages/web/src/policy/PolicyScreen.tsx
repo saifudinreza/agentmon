@@ -53,7 +53,7 @@ export function policyPath(machineId: string): string {
 function BackLink() {
   const { t } = useI18n();
   return (
-    <Link to="/" className="inline-flex min-h-11 items-center self-start text-sm text-muted underline">
+    <Link to="/" className="back-link">
       {t("approval.back")}
     </Link>
   );
@@ -194,7 +194,7 @@ function PolicyBody({ entry, machineId, focusHeading }: { entry: RelayEntry; mac
                       const asking = pending?.kind === "add" && pending.tool === s.tool && pending.command === s.command;
                       return (
                         <li key={`${s.tool}/${s.command}`} className="py-3">
-                          <p className="break-words font-mono text-sm">{safe(s.command)}</p>
+                          <p className="font-mono text-sm wrap-anywhere">{safe(s.command)}</p>
                           <p className="text-xs text-muted">{t("policy.suggestions.count", { tool: s.tool, count: s.count })}</p>
                           {asking ? (
                             <div className="mt-2 flex flex-col gap-2">
@@ -237,7 +237,7 @@ function PolicyBody({ entry, machineId, focusHeading }: { entry: RelayEntry; mac
                           <span className={`text-xs ${rule.action === "deny" ? "font-semibold text-danger" : "text-muted"}`}>{t(ACTION_KEY[rule.action])}</span>
                         </p>
                         <p className="text-xs text-muted">{safe(rule.tool, 64)}</p>
-                        {patterns.length > 0 && <p className="break-words font-mono text-sm">{patterns.map((p) => safe(p, 120)).join(" · ")}</p>}
+                        {patterns.length > 0 && <p className="font-mono text-sm wrap-anywhere">{patterns.map((p) => safe(p, 120)).join(" · ")}</p>}
                         {rule.note && <p className="text-xs text-muted">{safe(rule.note, 120)}</p>}
                         {asking ? (
                           <div className="mt-2 flex flex-col gap-2">

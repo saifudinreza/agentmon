@@ -1,6 +1,15 @@
 /* =====================================================================================
    FILE INI: gaya dasar = "CAT DAN PALET WARNA" aplikasi.
-   ===================================================================================== */
+   =====================================================================================
+
+   Arah desain: "meja jaga malam". Tema gelap adalah tema utama: latar tinta biru-ungu (bukan hitam pekat)
+   supaya nyaman dilihat lama di HP, teks putih kertas yang sedikit hangat, dan dua warna yang punya tugas:
+   - lavender (accent): aksi utama dan tautan;
+   - kuning sinyal (signal): HANYA untuk hal yang menunggu keputusan Anda (antrean izin, sisa waktu).
+   Warna lain (merah, hijau) hanya dipakai untuk arti: bahaya/tolak dan berhasil/online.
+
+   Huruf: Atkinson Hyperlegible, dirancang agar huruf mirip (l/1/I, 0/O) mudah dibedakan. Penting di sini
+   karena pengguna menyetujui perintah shell dan jalur berkas yang harus terbaca tepat. */
 @import "tailwindcss";
 
 /* Dark mode dikendalikan atribut data-theme di <html> (lihat src/theme/theme.ts), bukan hanya
@@ -12,52 +21,71 @@
 @theme inline {
   --color-bg: var(--c-bg);
   --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
   --color-fg: var(--c-fg);
   --color-muted: var(--c-muted);
   --color-line: var(--c-line);
   --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-signal: var(--c-signal);
+  --color-signal-soft: var(--c-signal-soft);
   --color-warn-bg: var(--c-warn-bg);
   --color-warn-fg: var(--c-warn-fg);
   --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
   --color-ok: var(--c-ok);
+  --color-ok-bg: color-mix(in srgb, var(--c-ok) 14%, transparent);
   --color-warn: var(--c-warn);
   --color-info: var(--c-info);
   --color-on-accent: var(--c-on-accent);
+
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
+/* Tema utama. Juga dipakai bila atribut belum terpasang. */
 :root,
-[data-theme="light"] {
-  color-scheme: light;
-  --c-bg: #f6f7f9;
-  --c-surface: #ffffff;
-  --c-fg: #111827;
-  --c-muted: #5b6573;
-  --c-line: #dde1e7;
-  --c-accent: #0f766e;
-  --c-warn-bg: #fef3c7;
-  --c-warn-fg: #78350f;
-  --c-danger: #b91c1c;
-  --c-ok: #15803d;
-  --c-warn: #b45309;
-  --c-info: #1d4ed8;
-  --c-on-accent: #ffffff;
-}
-
 [data-theme="dark"] {
   color-scheme: dark;
-  --c-bg: #0b0f14;
-  --c-surface: #131a22;
-  --c-fg: #e6edf3;
-  --c-muted: #93a1af;
-  --c-line: #243040;
-  --c-accent: #2dd4bf;
-  --c-warn-bg: #3b2f0a;
-  --c-warn-fg: #fde68a;
-  --c-danger: #fca5a5;
-  --c-ok: #4ade80;
-  --c-warn: #fbbf24;
-  --c-info: #60a5fa;
-  --c-on-accent: #06231f;
+  --c-bg: #13151d;
+  --c-surface: #1a1d28;
+  --c-raised: #232735;
+  --c-fg: #ece8df;
+  --c-muted: #9c9fb0;
+  --c-line: #2c3143;
+  --c-accent: #a8b0ff;
+  --c-accent-soft: #262a46;
+  --c-signal: #f2bd55;
+  --c-signal-soft: #302817;
+  --c-warn-bg: #302817;
+  --c-warn-fg: #f6d895;
+  --c-danger: #ff8f80;
+  --c-danger-soft: #3a1f22;
+  --c-ok: #7fd6a2;
+  --c-warn: #f2bd55;
+  --c-info: #8ec3ff;
+  --c-on-accent: #161833;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #f3f2ee;
+  --c-surface: #fcfbf8;
+  --c-raised: #ebe9e3;
+  --c-fg: #1d1e2a;
+  --c-muted: #5c5e6e;
+  --c-line: #dcdad2;
+  --c-accent: #4a52c4;
+  --c-accent-soft: #e4e5f8;
+  --c-signal: #875400;
+  --c-signal-soft: #f8ebcf;
+  --c-warn-bg: #f8ebcf;
+  --c-warn-fg: #6b4300;
+  --c-danger: #b3261e;
+  --c-danger-soft: #f9e1dd;
+  --c-ok: #17663c;
+  --c-warn: #875400;
+  --c-info: #2958b8;
+  --c-on-accent: #ffffff;
 }
 
 html,
@@ -70,12 +98,21 @@ body {
   margin: 0;
   background: var(--c-bg);
   color: var(--c-fg);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   /* Mencegah iOS memperbesar teks sendiri saat HP diputar. */
   -webkit-text-size-adjust: 100%;
   /* Tidak ada tarik-untuk-segarkan bawaan browser yang mengganggu saat menggulir layar. */
   overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  letter-spacing: -0.01em;
 }
 
 button {
@@ -86,7 +123,100 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+a {
+  -webkit-tap-highlight-color: transparent;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+/* Tautan bergaris bawah memakai warna accent supaya terlihat bisa diketuk tanpa ramai. */
+a.underline {
+  color: var(--c-accent);
+  text-decoration-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--c-accent);
+}
+
 :focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  outline-offset: 0;
+  border-color: var(--c-accent);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--c-accent) 35%, transparent);
+}
+
+/* Tautan "Kembali" di atas tiap layar: panah kiri digambar CSS supaya teksnya tetap teks i18n biasa. */
+@utility back-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  align-self: flex-start;
+  margin-left: -0.25rem;
+  padding-right: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--c-muted);
+  text-decoration: none;
+  &::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: 0.25rem;
+    border-left: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
+  &:active {
+    color: var(--c-fg);
+  }
+}
+
+/* Panah ke kanan di ujung baris yang membuka layar lain. */
+@utility chevron {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid var(--c-muted);
+  border-top: 2px solid var(--c-muted);
+  transform: rotate(45deg);
+  opacity: 0.7;
+}
+
+/* Bilah sisa waktu: mengecil dari kanan ke kiri tanpa JavaScript per frame (lihat ApprovalList). */
+@keyframes drain {
+  from {
+    transform: scaleX(var(--from, 1));
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@utility drain {
+  transform-origin: left center;
+  animation: drain var(--duration, 60s) linear forwards;
+}
+
+/* Dengan "kurangi gerakan", bilahnya disembunyikan oleh ApprovalList (motion-reduce:hidden): bilah diam menyesatkan. */
+
+/* Layar keputusan: bilah tombol menempel di bawah. Saat fokus berpindah (Tab) atau halaman menggulir ke sebuah elemen,
+   browser menyisakan ruang setinggi bilah supaya elemen itu tidak tersembunyi di baliknya (WCAG 2.4.11). */
+html:has(.decision-bar) {
+  scroll-padding-bottom: 9rem;
 }
