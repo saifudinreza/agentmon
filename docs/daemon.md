@@ -117,7 +117,7 @@ Hanya `pending` yang boleh pindah, dan status akhir tidak bisa berubah lagi. `au
 **Aturan yang dijaga:**
 - **Keputusan pertama yang berlaku.** Keputusan kedua, atau yang datang terlambat, ditolak dengan `already_resolved` beserta hasil yang sebenarnya.
 - **Kedaluwarsa tidak bisa diputuskan.** Kartu yang waktunya lewat dianggap `timed_out` walau timer-nya belum sempat berjalan, dan keputusannya ditolak.
-- **Kegagalan bukan persetujuan.** Waktu habis dan pembatalan adalah "tanpa keputusan".
+- **Kegagalan bukan persetujuan.** Waktu habis adalah "tanpa keputusan"; pembatalan juga bukan persetujuan (di `PreToolUse` dijawab `ask`, issue #139).
 - **Batas waktu bawaan 540 detik**, sengaja lebih pendek dari batas hook di Claude Code (600 detik), supaya daemon yang memutuskan lebih dulu dan menjawab dengan benar. Ada test yang menjaga hubungan ini.
 - **Daemon berhenti dengan urutan tertentu:** batalkan semua kartu, tunggu hook yang menunggu selesai dijawab (`drain`, maksimum 3 detik), baru tutup koneksi. Tanpa langkah tunggu, koneksi terputus sebelum hook sempat menerima jawabannya.
 - Kartu yang sudah selesai diingat paling banyak 1000, supaya keputusan yang terlambat bisa dijawab "sudah selesai" dan bukan "tidak dikenal".
@@ -148,7 +148,7 @@ Penangan hook Claude Code (`adapters/claude-code-handler.ts`) menahan aksi lewat
 
 Terima sebagian (`partial`) belum bisa diterapkan karena butuh penyaringan hunk; sementara ini kembali ke alur normal.
 
-**Tidak menunggu dua kali.** Bila sebuah aksi sudah menunggu di `PreToolUse` lalu waktunya habis, Claude Code lanjut dengan `PermissionRequest` untuk aksi yang sama. Aksi yang baru dilepas itu diingat selama 60 detik sehingga `PermissionRequest` susulannya langsung diteruskan, dan prompt terminal muncul seketika. Tanpa ini pengguna menunggu dua kali.
+**Tidak menunggu dua kali.** Bila sebuah aksi sudah menunggu di `PreToolUse` lalu waktunya habis atau dilepas, Claude Code lanjut dengan `PermissionRequest` untuk aksi yang sama. Aksi yang baru dilepas itu diingat selama 60 detik sehingga `PermissionRequest` susulannya langsung diteruskan, dan prompt terminal muncul seketika. Tanpa ini pengguna menunggu dua kali.
 
 **Hook yang menunggu tidak menahan hook lain.** Daemon tetap melayani hook dan perintah lain selama satu hook menunggu.
 

@@ -496,7 +496,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
   //   - Tidak bisa disusun dengan aman (alat lain, akhir baris campuran, verifikasi gagal): tolak utuh dengan komentar per hunk (cadangan).
   const partialResponse = async (hold: HoldCandidate, diff: FileDiff | undefined, outcome: ApprovalOutcome, logger: HookContext["logger"]): Promise<HookResponse> => {
     if (hold.point !== "PreToolUse" || diff === undefined || outcome.hunks === undefined) {
-      logger.info("terima sebagian tidak bisa diterapkan di sini: kembali ke alur izin normal");
+      logger.info("terima sebagian tidak bisa diterapkan di sini: diputuskan di terminal");
       return undefined;
     }
     try {
@@ -513,7 +513,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
         };
       }
       if (plan.reason === "changed" || plan.reason === "invalid_decisions") {
-        logger.info(`terima sebagian tidak diterapkan (${plan.reason}): kembali ke alur izin normal`);
+        logger.info(`terima sebagian tidak diterapkan (${plan.reason}): diputuskan di terminal`);
         return undefined;
       }
       logger.info(`terima sebagian tidak bisa disusun (${plan.reason}): ditolak utuh dengan komentar per hunk`);
@@ -521,7 +521,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
         hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: partialNotice(diff.path, plan.rejected, { applied: false, approved: 0 }) },
       };
     } catch (error) {
-      logger.error(`terima sebagian gagal: ${error instanceof Error ? error.name : "galat"}; kembali ke alur izin normal`);
+      logger.error(`terima sebagian gagal: ${error instanceof Error ? error.name : "galat"}; diputuskan di terminal`);
       return undefined;
     }
   };

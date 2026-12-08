@@ -331,7 +331,7 @@ describe("kegagalan tidak pernah menjadi persetujuan", () => {
       ],
     });
     expect(await response).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
-    expect(s.logs.join("\n")).toContain("terima sebagian tidak diterapkan (invalid_decisions): kembali ke alur izin normal");
+    expect(s.logs.join("\n")).toContain("terima sebagian tidak diterapkan (invalid_decisions): diputuskan di terminal");
   });
 
   test("mesin persetujuan yang error -> tanpa keputusan, dan dicatat", async () => {

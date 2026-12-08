@@ -228,6 +228,8 @@ async function main() {
       stopping = true;
       aiSummary.stop(); // agent ringkasan yang sedang berjalan ikut dihentikan
       secondOpinion.stop();
+      // Yang sedang ditahan dilepas LEBIH DULU (dijawab `ask`): kalau proses mati paksa saat menunggu relay, koneksi hook putus dan aksinya jalan.
+      daemon.approvals.close();
       // Memberi relay kesempatan singkat (2 detik) menerima sisa antrean sebelum berhenti.
       void (relay ? relay.flush(2000) : Promise.resolve())
         .then(() => relay?.close())
@@ -238,6 +240,7 @@ async function main() {
     requestShutdown = shutdown;
     process.once("SIGINT", shutdown);
     process.once("SIGTERM", shutdown);
+    process.once("SIGHUP", shutdown); // di Windows: jendela konsol daemon ditutup
   } catch (error) {
     if (error instanceof DaemonAlreadyRunningError) {
       // Bukan kesalahan: menjalankan daemon dua kali tidak merusak yang pertama.

@@ -15,6 +15,7 @@ Yang dijaga:
 ## Batas yang diketahui (bukan celah baru)
 
 - Agent berjalan sebagai pengguna yang sama sehingga bisa membaca token daemon. API lokal karena itu hanya bisa menolak, menjeda, dan menghentikan, tidak bisa menyetujui (kecuali `AGENTMON_LOCAL_APPROVE=1`). Ini bukan batas antar-proses: agent yang boleh menjalankan perintah apa saja masih bisa menjalankan ulang daemon dengan opsi itu, memasangkan perangkat baru, mengubah aturan, atau mencopot hook ([docs/daemon.md](docs/daemon.md)).
+- Daemon yang dimatikan paksa atau crash saat menahan memutus koneksi hook, sehingga berlaku sama seperti waktu habis.
 - Melepas permintaan yang ditahan (`pause`, `/stop`, atau event `SessionEnd`) menjawab `ask`, jadi manusia ditanya di terminal. Tetapi aksi BERIKUTNYA saat dijeda tidak ditahan, dan permintaan yang **waktunya habis** kembali ke alur izin Claude Code: di mode `acceptEdits` atau dengan aturan `permissions.allow` yang cocok, aksi itu jalan tanpa persetujuan manusia.
 - Penilai risiko berbasis aturan dapat dikelabui oleh perintah yang disamarkan dengan cara yang belum dikenal ([docs/risk-levels.md](docs/risk-levels.md)).
 - Rollback tidak mencakup berkas yang diabaikan git atau efek di luar repo.
