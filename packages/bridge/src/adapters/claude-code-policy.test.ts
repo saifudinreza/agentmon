@@ -233,7 +233,10 @@ describe("jeda, penahanan mati, dan mode izin agent", () => {
   test.each(["bypassPermissions", "plan", "auto", "dontAsk", "mode-baru-yang-belum-dikenal"])("mode izin %s: tidak ada keputusan otomatis (PRD §18)", async (permission_mode) => {
     const h = harness({ rules: [bashAllow("status", "git status"), bashDeny("larang", undefined, "rm *")] });
     expect(await h.run(h.bash("git status", { permission_mode }))).toBeUndefined();
-    expect(await h.run(h.bash("rm x", { permission_mode }))).toBeUndefined();
+    const rm = JSON.stringify(await h.run(h.bash("rm x", { permission_mode }))) ?? "";
+    // Selain bypass, perintah yang bukan hanya-baca ditahan (#144) dan, tanpa jawaban, ditanyakan di terminal.
+    expect(rm).toContain(permission_mode === "bypassPermissions" ? "" : '"ask"');
+    expect(rm).not.toContain('"allow"');
     expect(h.auto()).toEqual([]);
   });
 
@@ -671,4 +674,79 @@ describe("pengukuran: jumlah permintaan ke HP sebelum dan sesudah policy", () =>
     expect(withPolicy.asked).not.toContain("git status");
     expect(withPolicy.asked).not.toContain("npm test");
   }, 30_000);
+});
+
+describe("perintah shell di mode yang jarang bertanya (#144)", () => {
+  const decisionOf = (response: unknown) => (response as { hookSpecificOutput?: { permissionDecision?: string } } | undefined)?.hookSpecificOutput?.permissionDecision;
+
+  test.each(["acceptEdits", "auto", "plan", "dontAsk", "mode-baru-yang-belum-dikenal"])("%s: menulis lewat shell ditahan dengan checkpoint, git status tidak", async (permission_mode) => {
+    const checkpoint = vi.fn(okCheckpoint);
+    const h = harness({ checkpoint });
+    expect(await h.run(h.bash("git status", { permission_mode }))).toBeUndefined();
+    expect(h.requested()).toBe(0);
+    expect(checkpoint).not.toHaveBeenCalled();
+    expect(decisionOf(await h.run(h.bash("echo x >> berkas", { permission_mode })))).toBe("ask");
+    expect(h.requested()).toBe(1);
+    expect(checkpoint).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(["PowerShell", "Monitor"])("alat %s ikut ditahan", async (tool_name) => {
+    const h = harness();
+    expect(decisionOf(await h.run(h.input({ tool_name, tool_input: { command: "rm berkas" }, permission_mode: "acceptEdits" })))).toBe("ask");
+    expect(h.requested()).toBe(1);
+  });
+
+  test("disetujui dari HP -> allow; ditolak -> deny", async () => {
+    for (const decision of ["approve", "deny"] as const) {
+      const h = harness({ timeoutMs: 5000 });
+      const pending = h.run(h.bash("rm x", { permission_mode: "acceptEdits" }));
+      await vi.waitFor(() => expect(h.approvals.listPending()).toHaveLength(1));
+      h.approvals.decide({ approvalId: h.approvals.listPending()[0]!.approvalId, decision });
+      expect(decisionOf(await pending)).toBe(decision === "approve" ? "allow" : "deny");
+    }
+  });
+
+  test("mode default dan bypassPermissions tidak ditahan di PreToolUse", async () => {
+    const h = harness();
+    for (const permission_mode of ["default", "bypassPermissions"]) expect(await h.run(h.bash("rm x", { permission_mode }))).toBeUndefined();
+    expect(h.requested()).toBe(0);
+  });
+
+  test("penahanan mati atau dijeda: tidak ditahan", async () => {
+    const off = harness({ holdEnabled: false });
+    expect(await off.run(off.bash("rm x", { permission_mode: "acceptEdits" }))).toBeUndefined();
+    const paused = harness();
+    paused.control.pause();
+    expect(await paused.run(paused.bash("rm x", { permission_mode: "acceptEdits" }))).toBeUndefined();
+    expect(off.requested() + paused.requested()).toBe(0);
+  });
+
+  test("diizinkan aturan pengguna: tidak ditahan; di luar acceptEdits juga tidak dijawab allow", async () => {
+    const h = harness({ rules: [bashAllow("tes", "npm test")] });
+    expect(isAllow(await h.run(h.bash("npm test", { permission_mode: "acceptEdits" })))).toBe(true);
+    expect(await h.run(h.bash("npm test", { permission_mode: "auto" }))).toBeUndefined();
+    expect(h.requested()).toBe(0);
+  });
+
+  test("aturan izinkan Monitor tidak melewatkan penahanan (perintahnya tidak diperiksa policy)", async () => {
+    const h = harness({ rules: [{ id: "monitor", action: "allow", tool: "Monitor" } as Rule] });
+    expect(decisionOf(await h.run(h.input({ tool_name: "Monitor", tool_input: { command: "npm test" }, permission_mode: "acceptEdits" })))).toBe("ask");
+    expect(h.requested()).toBe(1);
+  });
+
+  test("aturan tolak di mode auto: ditahan, tidak diloloskan", async () => {
+    const h = harness({ rules: [bashDeny("larang", undefined, "rm *")] });
+    expect(decisionOf(await h.run(h.bash("rm x", { permission_mode: "auto" })))).toBe("ask");
+    expect(h.requested()).toBe(1);
+  });
+
+  test("tidak ada yang bisa menyetujui: langsung ditanyakan di terminal, bukan dijalankan", async () => {
+    const h = harness();
+    const handler = createClaudeCodeHandler({ emit: () => {}, canApprove: () => false });
+    const context: HookContext = { machineId: "m", approvals: h.approvals, control: h.control, logger: { info: () => {}, error: () => {} } };
+    expect(decisionOf(await handler(h.bash("rm x", { permission_mode: "acceptEdits" }), context))).toBe("ask");
+    expect(h.approvals.listPending()).toEqual([]);
+    // Claude Code lalu mengirim PermissionRequest untuk aksi yang sama: tidak ditahan lagi.
+    expect(await handler(h.bash("rm x", { permission_mode: "acceptEdits", hook_event_name: "PermissionRequest" }), context)).toBeUndefined();
+  });
 });

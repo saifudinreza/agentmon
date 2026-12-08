@@ -132,9 +132,21 @@ Penangan hook Claude Code (`adapters/claude-code-handler.ts`) menahan aksi lewat
 | Hook | Ditahan | Alasan |
 |---|---|---|
 | `PreToolUse` | Alat pengubah berkas: `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | `allow` di sini melewati prompt Claude, jadi tidak ada prompt izin kedua (FR-20) |
+| `PreToolUse`, mode selain `default` | `Bash`, `PowerShell`, `Monitor` yang **bukan hanya-baca** | Di `acceptEdits`, `auto`, dan sejenisnya Claude Code bisa menjalankan perintah tanpa bertanya (issue #144, lihat di bawah) |
 | `PermissionRequest` | Semua alat, termasuk `Bash` dan `PowerShell` | Hook ini hanya muncul bila Claude memang akan bertanya (FR-21) |
 | `PreToolUse` untuk alat baca-saja (`Read`, `Glob`, `Grep`, ...) | Tidak | Tidak mengubah apa pun |
 | Mode `bypassPermissions` | Tidak, hanya dipantau | Pengguna memilih agent berjalan tanpa izin (keputusan PRD §18) |
+
+**Perintah shell di mode yang jarang bertanya (#144).** Di mode `acceptEdits`, `auto`, `plan`, `dontAsk`, dan mode yang belum dikenal, setiap perintah shell ditahan **kecuali** yang ada di daftar hanya-baca (`risk/read-only.ts`) atau diizinkan aturan `policy.json` Anda. Mode `default` tidak berubah, dan `bypassPermissions` tetap hanya dipantau. Sebelum perintah yang bukan hanya-baca (termasuk di `bypassPermissions`), checkpoint dibuat supaya bisa dikembalikan dari HP.
+
+Yang dianggap hanya-baca:
+- `ls`, `dir`, `pwd`, `cat`, `head`, `tail`, `wc`, `grep`, `stat`, `du`, `df`, `which`, `whoami`, `uname`, `basename`, `dirname`, `realpath`, `readlink`, `cmp`, `echo`; di PowerShell juga `Get-ChildItem`, `Get-Content`, `Get-Item`, `Get-Location`, `Select-String`, `Test-Path`, `Resolve-Path`, `Get-FileHash` dan nama pendeknya.
+- `git status`, `diff`, `log`, `show`, `blame`, `rev-parse`, `ls-files` dengan opsi yang terdaftar; `git branch` dan `git remote` tanpa nama; `git stash list`.
+- Beberapa perintah di atas yang disambung `&&`.
+
+Apa pun yang memuat kutip, `|`, `;`, `>`, `<`, `$`, backtick, `*`, kurung, baris baru, atau awalan variabel (`FOO=1 ls`) **ditahan**, walau sebenarnya tidak berbahaya (mis. `grep "a b" file` atau `ls 2>/dev/null`). Bila HP terlalu sering ditanya untuk perintah tertentu, tambahkan aturan izinkan yang persis.
+
+Bila tidak ada yang bisa menyetujui (HP tidak terjangkau), perintah shell itu langsung dijawab `ask` (prompt terminal).
 
 **Keputusan otomatis (policy).** Sebelum menahan, daemon bertanya ke policy engine (`docs/policy.md`, bagian "Tersambung ke hook") untuk aksi `Bash`, `PowerShell`, dan alat pengubah berkas di `PreToolUse`. Aksi yang diizinkan atau ditolak aturan pengguna dijawab langsung, dicatat sebagai `approval.auto_resolved`, dan **tidak memicu notifikasi**; selebihnya ditahan seperti di atas.
 
@@ -166,11 +178,11 @@ pnpm --filter @agentmon/bridge cli resume
 ```
 `approve` dan `deny` menerima awalan id (8 karakter cukup). `status` menjelaskan keadaan dengan kalimat, misalnya "AgentMon sedang menunggu keputusan dari HP untuk 1 permintaan". Isi input alat tidak pernah ditampilkan, hanya nama alat.
 
-**Menyetujui dari laptop mati secara bawaan (issue #82).** Agent berjalan sebagai pengguna yang sama dan bisa membaca `~/.agentmon/token`, jadi API lokal (`/decision` dan `/dev/api/decision`) hanya menerima **tolak**; `approve` dan terima sebagian dijawab `403`. Setujui dari HP (atau Telegram), atau `pause` lalu jawab di terminal agent. `AGENTMON_LOCAL_APPROVE=1` menyalakannya untuk pengembangan, dengan risiko di atas. Tanpa relay, tanpa Telegram, dan tanpa opsi itu, aksi **tidak ditahan** karena tidak ada yang bisa menyetujui.
+**Menyetujui dari laptop mati secara bawaan (issue #82).** Agent berjalan sebagai pengguna yang sama dan bisa membaca `~/.agentmon/token`, jadi API lokal (`/decision` dan `/dev/api/decision`) hanya menerima **tolak**; `approve` dan terima sebagian dijawab `403`. Setujui dari HP (atau Telegram), atau `pause` lalu jawab di terminal agent. `AGENTMON_LOCAL_APPROVE=1` menyalakannya untuk pengembangan, dengan risiko di atas. Tanpa relay, tanpa Telegram, dan tanpa opsi itu, aksi **tidak ditahan** karena tidak ada yang bisa menyetujui (kecuali perintah shell di mode yang jarang bertanya: ditanyakan di terminal, #144).
 
 Batasnya: ini menutup jalur API lokal, bukan membuat batas antar-proses. Agent yang diizinkan menjalankan perintah apa saja sebagai kamu masih bisa menghentikan daemon dan menjalankannya lagi dengan opsi itu, memasangkan perangkat baru, mengubah `policy.json`, atau mencopot hook.
 
-`pause` untuk saat kamu duduk di depan laptop dan ingin menjawab di terminal: aksi yang sedang menunggu langsung dilepas, sehingga prompt terminal muncul saat itu juga, dan aksi berikutnya tidak ditahan sampai `resume`. Untuk perubahan berkas (`PreToolUse`) jawabannya `ask`, supaya prompt tetap muncul walau mode `acceptEdits` atau ada aturan allow (juga saat waktu habis, daemon berhenti, sesi berakhir, atau terima sebagian batal).
+`pause` untuk saat kamu duduk di depan laptop dan ingin menjawab di terminal: aksi yang sedang menunggu langsung dilepas, sehingga prompt terminal muncul saat itu juga, dan aksi berikutnya tidak ditahan sampai `resume`. Untuk aksi yang ditahan di `PreToolUse` (perubahan berkas dan perintah shell) jawabannya `ask`, supaya prompt tetap muncul walau mode `acceptEdits` atau ada aturan allow (juga saat waktu habis, daemon berhenti, sesi berakhir, atau terima sebagian batal).
 
 | Endpoint | Fungsi |
 |---|---|
@@ -256,7 +268,7 @@ Penangan hook yang error tetap dijawab `200` dengan `{}` dan dicatat, bukan `500
 
 ## Checkpoint git
 
-Sebelum alat pengubah berkas (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) dijalankan, daemon memotret keadaan proyek (`src/checkpoint.ts`) dan mengirim event `checkpoint.created`. Pemotretan terjadi di hook `PreToolUse`, SEBELUM aksi ditahan menunggu keputusan atau dilepas, termasuk saat mode `bypassPermissions`. Matikan dengan `AGENTMON_CHECKPOINT=0`.
+Sebelum alat pengubah berkas (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) dijalankan, dan sebelum perintah shell yang bukan hanya-baca di mode selain `default` (#144), daemon memotret keadaan proyek (`src/checkpoint.ts`) dan mengirim event `checkpoint.created`. Pemotretan terjadi di hook `PreToolUse`, SEBELUM aksi ditahan menunggu keputusan atau dilepas, termasuk saat mode `bypassPermissions`. Matikan dengan `AGENTMON_CHECKPOINT=0`.
 
 **Cara kerjanya (tidak menyentuh repo pengguna):** index git pengguna disalin ke berkas sementara, lalu `git add -A`, `git write-tree`, `git commit-tree` (induknya HEAD), dan `git update-ref` dijalankan terhadap salinan itu (lewat `GIT_INDEX_FILE`). Hasilnya disimpan di `refs/agentmon/checkpoints/<waktu>-<acak>`, di luar cabang, tag, dan stash. Index asli, cabang aktif, stash, `git status`, dan `git log` (HEAD) sama persis sebelum dan sesudah, dan itu diuji dengan membandingkan keadaannya (termasuk hash berkas index). Yang terlihat hanya: objek git baru di `.git/objects`, dan commit checkpoint muncul di `git log --all`. Perintah git dijalankan tanpa hook milik pengguna (`core.hooksPath` dikosongkan, jadi mis. hook `reference-transaction` tidak berjalan) dan tanpa fsmonitor, dan variabel `GIT_*` dari lingkungan daemon (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, dan sejenisnya) dibuang supaya checkpoint tidak tertulis ke repo yang salah.
 

@@ -1415,7 +1415,7 @@ function assess(input: AssessInput, options: AssessOptions): Acc {
     return acc;
   }
 
-  if (tool === "bash" || tool === "powershell") {
+  if (tool === "bash" || tool === "powershell" || tool === "monitor") {
     const command = toolInput.command;
     if (typeof command !== "string" || command.trim() === "") {
       acc.add("medium", "invalid-input");
