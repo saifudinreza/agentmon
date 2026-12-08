@@ -49,15 +49,24 @@ const defaultSleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", () => (clearTimeout(timer), resolve()), { once: true });
   });
 
+/** Level risiko untuk Telegram. Tanpa penilaian = dianggap tinggi. */
+function riskOf(payload: Record<string, unknown>): "low" | "medium" | "high" {
+  const level = (payload.risk as { level?: unknown } | undefined)?.level;
+  return level === "low" || level === "medium" ? level : "high";
+}
+
+/** Bisakah permintaan ini disetujui dari Telegram? Risiko tinggi, isi terpotong, dan keluar dari sandbox harus dilihat di aplikasi. */
+export function telegramCanApprove(payload: Record<string, unknown>): boolean {
+  // Keluar dari sandbox dinilai dari isi perintahnya saja, jadi diperiksa terpisah: selalu perlu dilihat di aplikasi.
+  const unsandboxed = (payload.toolInput as { dangerouslyDisableSandbox?: unknown } | undefined)?.dangerouslyDisableSandbox === true;
+  return riskOf(payload) !== "high" && payload.truncated !== true && !unsandboxed;
+}
+
 /** Isi pesan. Hanya nama alat (disaring), level risiko, jumlah baris, dan batas waktu. */
 export function approvalText(payload: Record<string, unknown>): { text: string; approvable: boolean } {
   const tool = String(payload.toolName ?? "").replace(/[^A-Za-z0-9_.-]/g, "?").slice(0, 64) || "?";
-  const level = (payload.risk as { level?: unknown } | undefined)?.level;
-  // Tanpa penilaian = dianggap tinggi.
-  const risk = level === "low" || level === "medium" ? level : "high";
-  // Keluar dari sandbox dinilai dari isi perintahnya saja, jadi diperiksa terpisah: selalu perlu dilihat di aplikasi.
-  const unsandboxed = (payload.toolInput as { dangerouslyDisableSandbox?: unknown } | undefined)?.dangerouslyDisableSandbox === true;
-  const approvable = risk !== "high" && payload.truncated !== true && !unsandboxed;
+  const risk = riskOf(payload);
+  const approvable = telegramCanApprove(payload);
   const change = (payload.diff as { change?: { type?: string; added?: number; removed?: number } } | undefined)?.change;
   const expires = new Date(String(payload.expiresAt ?? ""));
   const lines = [

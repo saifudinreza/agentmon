@@ -14,7 +14,8 @@ Yang dijaga:
 
 ## Batas yang diketahui (bukan celah baru)
 
-- Token hook berada di pengaturan Claude Code sehingga dapat dibaca agent yang diawasi; agent berniat jahat bisa mencoba memanggil API lokal daemon ([docs/setup.md](docs/setup.md)).
+- Agent berjalan sebagai pengguna yang sama sehingga bisa membaca token daemon. API lokal karena itu hanya bisa menolak, menjeda, dan menghentikan, tidak bisa menyetujui (kecuali `AGENTMON_LOCAL_APPROVE=1`). Ini bukan batas antar-proses: agent yang boleh menjalankan perintah apa saja masih bisa menjalankan ulang daemon dengan opsi itu, memasangkan perangkat baru, mengubah aturan, atau mencopot hook ([docs/daemon.md](docs/daemon.md)).
+- Melepas permintaan yang ditahan (`pause`, `/stop`, atau event `SessionEnd`) menjawab hook "tanpa keputusan", lalu Claude Code memakai alur izinnya sendiri. Dalam mode `acceptEdits`, atau bila ada aturan `permissions.allow` yang cocok, artinya aksi itu tetap jalan tanpa persetujuan manusia (issue #139).
 - Penilai risiko berbasis aturan dapat dikelabui oleh perintah yang disamarkan dengan cara yang belum dikenal ([docs/risk-levels.md](docs/risk-levels.md)).
 - Rollback tidak mencakup berkas yang diabaikan git atau efek di luar repo.
 - Belum ada audit keamanan independen.

@@ -5,7 +5,7 @@
 //   status                      apa yang sedang terjadi? (dijeda? ada yang menunggu HP?)
 //   pause                       jeda: aksi agent tidak ditahan, yang sedang menunggu dilepas
 //   resume                      lanjutkan penahanan
-//   approve [id] [komentar]     setujui satu permintaan yang menunggu
+//   approve [id] [komentar]     setujui satu permintaan (hanya bila daemon dijalankan dengan AGENTMON_LOCAL_APPROVE=1)
 //   deny    [id] [komentar]     tolak, dengan komentar yang dibaca agent
 //   register                    daftarkan laptop ini ke relay (sekali; butuh rahasia admin relay)
 //   devices                     daftar HP yang terpasang dengan laptop ini
@@ -100,7 +100,7 @@ const USAGE = [
   "  status                    lihat keadaan daemon",
   "  pause                     jeda penahanan aksi",
   "  resume                    lanjutkan penahanan",
-  "  approve [id] [komentar]   setujui permintaan yang menunggu",
+  "  approve [id] [komentar]   setujui permintaan (butuh daemon dengan AGENTMON_LOCAL_APPROVE=1)",
   "  deny [id] [komentar]      tolak permintaan, dengan komentar untuk agent",
   "  ui                        cetak alamat halaman web lokal (alat pengembangan)",
   "  register [--name <nama>] [--rotate] [--print-token]",

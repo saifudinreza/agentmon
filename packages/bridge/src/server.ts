@@ -49,6 +49,8 @@ export type ServerOptions = {
   timeline: Timeline;
   // Halaman web lokal (alat pengembangan). Bawaan mati: alamat /dev tidak ada sama sekali.
   devUi?: boolean;
+  /** Boleh MENYETUJUI lewat API lokal (`/decision`, `/dev`)? Bawaan tidak; menolak selalu boleh (issue #82). */
+  localApprove?: boolean;
   onHook?: HookHandler;
   /** Dipanggil untuk `POST /stop` (perintah uninstall): menghentikan daemon dengan rapi. Tanpa ini, /stop tidak didukung (501). */
   onStop?: () => void;
@@ -106,6 +108,7 @@ export type DaemonServer = { server: Server; drain(timeoutMs: number): Promise<v
 export function createDaemonServer(options: ServerOptions): DaemonServer {
   const { token, logger, version, machineId, approvals, control, timeline } = options;
   const limit = options.maxBodyBytes ?? MAX_BODY_BYTES;
+  const localApprove = options.localApprove ?? false;
   const startedAt = Date.now();
   // Hook yang sedang berjalan. "close" terjadi setelah jawaban selesai terkirim (atau koneksi putus).
   const inFlight = new Set<Promise<void>>();
@@ -129,7 +132,7 @@ export function createDaemonServer(options: ServerOptions): DaemonServer {
     // mode pengembangan menyala; bila mati, alamat /dev diperlakukan seperti alamat lain dan
     // jatuh ke penjaga biasa di bawah.
     if (options.devUi && (path === "/dev" || path.startsWith("/dev/"))) {
-      return handleDevRequest(req, res, path, { token, port, approvals, control, timeline, logger, reply, readJson });
+      return handleDevRequest(req, res, path, { token, port, approvals, control, timeline, localApprove, logger, reply, readJson });
     }
 
     const guard = guardRequest(req, { port, token, ...(options.hookToken ? { hookToken: options.hookToken } : {}) });
@@ -198,7 +201,7 @@ export function createDaemonServer(options: ServerOptions): DaemonServer {
       if (req.method !== "POST") return reply(res, 405, { error: "metode tidak diizinkan" }, { allow: "POST" });
       const body = await readJson(req, res);
       if (!body.ok) return;
-      const answer = decisionAnswer(approvals, body.value);
+      const answer = decisionAnswer(approvals, body.value, localApprove);
       return reply(res, answer.status, answer.body);
     }
 

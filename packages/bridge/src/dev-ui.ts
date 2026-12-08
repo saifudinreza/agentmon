@@ -25,7 +25,15 @@ import type { Timeline } from "./timeline";
 // /dev/api/decision supaya keduanya selalu sama.
 export type HttpAnswer = { status: number; body: Record<string, unknown> };
 
-export function decisionAnswer(approvals: ApprovalEngine, value: unknown): HttpAnswer {
+// `localApprove` mati = loket lokal hanya boleh MENOLAK (issue #82). Agent berjalan sebagai pengguna yang sama dan bisa membaca
+// berkas token kendali; tanpa pagar ini ia bisa menyetujui permintaannya sendiri.
+// Daftar PUTIH: hanya "deny" yang lolos. Jenis keputusan baru yang kelak ditambahkan ikut tertahan, tidak lolos diam-diam.
+// Badan tanpa kolom `decision` diteruskan agar dijawab 400 (bentuk salah) seperti biasa.
+export function decisionAnswer(approvals: ApprovalEngine, value: unknown, localApprove: boolean): HttpAnswer {
+  const decision = typeof value === "object" && value !== null ? (value as { decision?: unknown }).decision : undefined;
+  if (!localApprove && decision !== undefined && decision !== "deny") {
+    return { status: 403, body: { error: "menyetujui dari laptop dimatikan; setujui dari HP, atau jalankan `pause` lalu jawab di terminal agent (lihat docs/daemon.md)" } };
+  }
   const result = approvals.decide(value);
   if (result.ok) return { status: 200, body: { ok: true, status: result.approval.status } };
   if (result.reason === "invalid") return { status: 400, body: { error: result.message } };
@@ -73,6 +81,7 @@ export type DevUiContext = {
   approvals: ApprovalEngine;
   control: DaemonControl;
   timeline: Timeline;
+  localApprove: boolean;
   logger: Logger;
   reply: (res: ServerResponse, status: number, body: unknown, extraHeaders?: Record<string, string>) => void;
   readJson: (req: IncomingMessage, res: ServerResponse) => Promise<{ ok: true; value: unknown } | { ok: false }>;
@@ -141,7 +150,7 @@ export async function handleDevRequest(req: IncomingMessage, res: ServerResponse
     if (req.method !== "POST") return notAllowed("POST");
     const body = await ctx.readJson(req, res);
     if (!body.ok) return;
-    const answer = decisionAnswer(ctx.approvals, body.value);
+    const answer = decisionAnswer(ctx.approvals, body.value, ctx.localApprove);
     return reply(res, answer.status, answer.body);
   }
 

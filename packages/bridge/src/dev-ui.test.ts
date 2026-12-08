@@ -48,13 +48,14 @@ function send(
 }
 const json = (reply: Reply) => JSON.parse(reply.body) as Record<string, unknown>;
 
-async function start(options: { devUi?: boolean; holdEnabled?: boolean } = {}) {
+async function start(options: { devUi?: boolean; holdEnabled?: boolean; localApprove?: boolean } = {}) {
   const timeline = createTimeline();
   daemon = await startDaemon({
     home,
     port: 0,
     devUi: options.devUi ?? true,
     holdEnabled: options.holdEnabled ?? true,
+    localApprove: options.localApprove ?? true,
     timeline,
     onHook: createClaudeCodeHandler({ emit: (event) => timeline.record(event) }),
   });
@@ -281,6 +282,15 @@ describe("API: isi keadaan dan keputusan", () => {
     expect(decided).toMatchObject({ status: 200 });
     expect(json(decided)).toMatchObject({ ok: true, status: "approved" });
     expect(json(await answered)).toMatchObject({ hookSpecificOutput: { permissionDecision: "allow" } });
+  });
+
+  test("bawaan: halaman tidak bisa menyetujui walau memegang token (issue #82)", async () => {
+    const d = await start({ localApprove: false });
+    const ticket = d.approvals.request({ sessionId: "s1", toolName: "Write", toolInput: { file_path: "a.txt" } });
+    const decided = await send(d, "POST", "/dev/api/decision", { headers: fromOwnPage(d), body: JSON.stringify({ approvalId: ticket.approvalId, decision: "approve" }) });
+    expect(decided).toMatchObject({ status: 403 });
+    expect(d.approvals.listPending()).toHaveLength(1);
+    d.approvals.cancelAll();
   });
 
   test("tolak dengan komentar lewat halaman: komentar sampai ke jawaban hook", async () => {

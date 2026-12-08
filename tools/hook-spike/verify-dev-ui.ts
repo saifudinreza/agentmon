@@ -109,6 +109,7 @@ const daemon = await startDaemon({
   home: `${base}/_work/home`,
   port: 0,
   devUi: true,
+  localApprove: true,
   holdEnabled: true,
   timeline,
   onHook: handler,
