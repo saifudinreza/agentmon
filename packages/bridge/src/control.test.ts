@@ -210,6 +210,16 @@ describe("endpoint kontrol", () => {
     expect(d.approvals.listPending()).toHaveLength(0);
   });
 
+  test("bawaan startDaemon tanpa localApprove: menyetujui 403, dan tanpa yang bisa menyetujui aksi tidak ditahan", async () => {
+    daemon = await startDaemon({ home, port: 0, holdEnabled: true, onHook: createClaudeCodeHandler({ emit: () => undefined }) });
+    const d = daemon;
+    expect(d.control.canHold()).toBe(false);
+    const ticket = d.approvals.request({ sessionId: "s1", toolName: "Write", toolInput: { file_path: "a.txt" } });
+    const res = await send(d, "POST", "/decision", { body: JSON.stringify({ approvalId: ticket.approvalId, decision: "approve" }) });
+    expect(res.status).toBe(403);
+    expect(d.approvals.listPending()).toHaveLength(1);
+  });
+
   test("penolakan dengan komentar lewat /decision sampai ke jawaban hook", async () => {
     const d = await start();
     const hook = send(d, "POST", "/hook", { body: hookBody });

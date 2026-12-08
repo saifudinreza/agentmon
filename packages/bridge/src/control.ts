@@ -84,7 +84,7 @@ export function summarizeDiff(diff: FileDiff): string {
 export function createDaemonControl(options: {
   holdEnabled: boolean;
   approvals: ApprovalEngine;
-  /** Adakah yang bisa menjawab? Bila salah, aksi tidak ditahan. Bawaan: selalu ada (jawaban lewat CLI atau halaman lokal). */
+  /** Adakah yang bisa menjawab? Bila salah, aksi tidak ditahan. Bawaan di sini: ya; `startDaemon` memakai bawaan "hanya bila AGENTMON_LOCAL_APPROVE=1" (issue #82). */
   canAnswer?: () => boolean;
   /** Keadaan relay untuk `status`. Bawaan: tidak dilaporkan. */
   relayStatus?: () => RelayStatus;

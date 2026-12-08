@@ -177,7 +177,7 @@ Batasnya: ini menutup jalur API lokal, bukan membuat batas antar-proses. Agent y
 |---|---|
 | `GET /status` | Keadaan: `paused`, `holdEnabled`, daftar izin yang menunggu, dan `message` |
 | `POST /pause`, `POST /resume` | Menjeda dan melanjutkan |
-| `POST /decision` | Memutuskan satu izin. Isinya `ApprovalDecision` dari paket `shared`. Hasil: `200`, `400` (bentuk salah), `404` (tidak dikenal), `409` (sudah selesai, menyebut hasil sebenarnya) |
+| `POST /decision` | Memutuskan satu izin. Isinya `ApprovalDecision` dari paket `shared`. Hasil: `200`, `400` (bentuk salah), `403` (menyetujui dari laptop mati, lihat di atas), `404` (tidak dikenal), `409` (sudah selesai, menyebut hasil sebenarnya) |
 
 Semua endpoint memakai tiga pemeriksaan keamanan yang sama dengan `/hook`.
 

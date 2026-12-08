@@ -196,6 +196,25 @@ describe("penangan menahan aksi", () => {
     expect(await response).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } });
   });
 
+  test("canApprove salah: tidak ditahan, tanpa keputusan, dan PermissionRequest berikutnya diteruskan ke terminal (#82)", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const s = setup({ handler: { canApprove: (p) => (seen.push(p), false) } });
+    expect(await s.handler(load("PreToolUse.Write.json"), s.context)).toBeUndefined();
+    expect(s.approvals.listPending()).toHaveLength(0);
+    expect(s.events.some((e) => e.type === "approval.requested")).toBe(false);
+    expect(seen[0]).toMatchObject({ toolName: "Write", risk: expect.objectContaining({ level: expect.any(String) }) });
+    expect(await s.handler(load("PermissionRequest.Write.json"), s.context)).toBeUndefined();
+    expect(s.approvals.listPending()).toHaveLength(0);
+  });
+
+  test("canApprove benar: tetap ditahan seperti biasa", async () => {
+    const s = setup({ handler: { canApprove: () => true } });
+    const response = Promise.resolve(s.handler(load("PreToolUse.Write.json"), s.context));
+    await s.waitPending();
+    s.decideFirst("deny");
+    expect(await response).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
+  });
+
   test("ditolak dengan komentar: komentar sampai utuh ke jawaban hook", async () => {
     const s = setup();
     const response = s.handler(load("PreToolUse.Write.json"), s.context);

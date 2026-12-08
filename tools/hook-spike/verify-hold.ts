@@ -120,6 +120,8 @@ async function runScenario(s: Scenario): Promise<{ problems: string[]; result: R
     home: `${work}/home`,
     port: 0,
     holdEnabled: true,
+    // Skrip ini menjawab lewat API lokal, jadi menyetujui dari laptop dinyalakan (issue #82).
+    localApprove: true,
     ...(s.approvalTimeoutMs !== undefined ? { approvalTimeoutMs: s.approvalTimeoutMs } : {}),
     onHook: (input, context) => {
       hooks.push(`${input.hook_event_name}:${String(input.tool_name ?? "-")}`);

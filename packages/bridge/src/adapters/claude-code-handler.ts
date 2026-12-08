@@ -147,6 +147,11 @@ export type ClaudeCodeHandlerOptions = {
   turnReviewWindowMs?: number;
   /** Adakah yang bisa mengirim umpan balik giliran? (Telegram bisa memutuskan izin, tetapi tidak ini.) Bawaan: ya. */
   canGiveFeedback?: () => boolean;
+  /**
+   * Adakah yang bisa MENYETUJUI permintaan ini (isi yang dikirim ke HP)? Bila tidak, aksi tidak ditahan dan Claude Code memakai
+   * alur izin biasa (mis. hanya Telegram yang terjangkau tetapi risikonya tinggi, issue #82). Bawaan: ya.
+   */
+  canApprove?: (payload: Record<string, unknown>) => boolean;
   /** Sesi milik agent ringkasan AI (#042): SEMUA hook-nya diabaikan, supaya tidak ada hook rekursif. */
   isInternalSession?: (sessionId: string) => boolean;
   /** Dipanggil setelah rekap giliran dikirim (mis. untuk ringkasan AI di latar belakang). Tidak ditunggu, dan galatnya tidak pernah sampai ke agent. */
@@ -526,6 +531,12 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     const risk = assessSafely(hold);
     const bounded = boundToolInput(hold.toolInput);
     const diffOmitted = diff !== undefined && !fitsInEvent(diff);
+    const truncated = bounded.truncated || diffOmitted;
+    if (options.canApprove && !options.canApprove({ toolName: hold.toolName, toolInput: hold.toolInput, risk, ...(truncated ? { truncated: true } : {}) })) {
+      logger.info(`tidak ditahan: tidak ada yang bisa menyetujui permintaan ini (alat=${hold.toolName}); dijawab di terminal`);
+      if (hold.point === "PreToolUse") markReleased(hold);
+      return undefined;
+    }
     const ticket = approvals.request({
       sessionId: hold.sessionId,
       toolName: hold.toolName,
@@ -551,7 +562,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
         toolName: hold.toolName,
         toolInput: bounded.input,
         risk,
-        ...(bounded.truncated || diffOmitted ? { truncated: true } : {}),
+        ...(truncated ? { truncated: true } : {}),
         ...(opinionPending ? { opinionPending: true } : {}),
         // Ringkasan satu baris dan perubahan berkas untuk ditampilkan di HP sebelum memutuskan.
         ...(diff !== undefined ? { summary: summarizeDiff(diff), diffSummary: buildDiffSummary([diff]), ...(diffOmitted ? {} : { diff }) } : {}),

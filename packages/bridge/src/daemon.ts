@@ -128,7 +128,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<RunningD
     logger,
     ...(options.approvalTimeoutMs !== undefined ? { defaultTimeoutMs: options.approvalTimeoutMs } : {}),
   });
-  const control = createDaemonControl({ holdEnabled: options.holdEnabled ?? false, approvals, ...(options.canAnswer ? { canAnswer: options.canAnswer } : {}), ...(options.relayStatus ? { relayStatus: options.relayStatus } : {}), ...(options.policyStatus ? { policyStatus: options.policyStatus } : {}) });
+  const control = createDaemonControl({ holdEnabled: options.holdEnabled ?? false, approvals, canAnswer: options.canAnswer ?? (() => options.localApprove ?? false), ...(options.relayStatus ? { relayStatus: options.relayStatus } : {}), ...(options.policyStatus ? { policyStatus: options.policyStatus } : {}) });
 
   const timeline = options.timeline ?? createTimeline();
 

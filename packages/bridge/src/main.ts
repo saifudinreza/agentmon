@@ -19,7 +19,7 @@ import { resolveRelayConfig, type ResolvedRelayConfig } from "./relay-config";
 import { createPolicyRemote } from "./policy/remote";
 import { createPolicyRuntime } from "./policy/runtime";
 import { createFileSessionFlags } from "./policy/session-flags";
-import { createTelegramBot } from "./telegram/bot";
+import { createTelegramBot, telegramCanApprove } from "./telegram/bot";
 import { createTimeline } from "./timeline";
 
 function portFromEnv(): number {
@@ -134,6 +134,8 @@ async function main() {
         turnReviews,
         // Umpan balik giliran hanya bisa dikirim dari aplikasi HP, bukan Telegram.
         canGiveFeedback: () => (relayConfig ? (relay?.canReachPhone() ?? false) : true),
+        // Ditahan hanya bila ada yang bisa MENYETUJUI isi ini: HP, laptop (AGENTMON_LOCAL_APPROVE=1), atau Telegram untuk risiko rendah/sedang (#82).
+        canApprove: (payload) => (relay?.canReachPhone() ?? false) || localApprove || (telegram.reachable() && telegramCanApprove(payload)),
         isInternalSession: (sessionId) => aiSummary.isInternal(sessionId) || secondOpinion.isInternal(sessionId),
         onApprovalDiff: (approval) => secondOpinion.request(approval),
         onTurnRecap: (turn) => void aiSummary.request(turn),
@@ -206,7 +208,9 @@ async function main() {
       holdEnabled
         ? localApprove
           ? "Menahan aksi: AKTIF. PERINGATAN: menyetujui dari laptop MENYALA (AGENTMON_LOCAL_APPROVE=1), jadi agent yang membaca token bisa menyetujui permintaannya sendiri."
-          : "Menahan aksi: AKTIF (setujui dari HP; di laptop hanya `deny`, atau `pause` untuk menjawab di terminal)"
+          : relayConfig
+            ? "Menahan aksi: AKTIF (setujui dari HP; di laptop hanya `deny`, atau `pause` untuk menjawab di terminal)"
+            : "Menahan aksi: AKTIF, tetapi relay belum dipasang: hanya Telegram (risiko rendah/sedang) yang bisa menyetujui. Tanpa itu, aksi tidak ditahan dan dijawab di terminal."
         : "Menahan aksi: mati (nyalakan dengan AGENTMON_HOLD=1)",
     );
     if (devUiRequested && !devUi) {
