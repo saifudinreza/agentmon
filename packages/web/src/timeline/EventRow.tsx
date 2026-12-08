@@ -7,13 +7,13 @@ import { reviewOf, turnPath } from "../turn/TurnScreen";
 import { Link } from "../ui/Link";
 import { formatClock } from "./format";
 
-// Garis penanda di kiri baris menurut "nada" event: permintaan izin menonjol, kegagalan merah, dan seterusnya.
-const TONE_BORDER: Record<Tone, string> = {
-  neutral: "border-line",
-  ok: "border-ok",
-  warn: "border-warn",
-  bad: "border-danger",
-  info: "border-info",
+// Titik di rel timeline menurut "nada" event: permintaan izin menonjol, kegagalan merah, dan seterusnya.
+const TONE_DOT: Record<Tone, string> = {
+  neutral: "bg-muted/60",
+  ok: "bg-ok",
+  warn: "bg-signal",
+  bad: "bg-danger",
+  info: "bg-info",
 };
 
 /**
@@ -33,10 +33,13 @@ export const EventRow = memo(function EventRow({ event }: { event: Envelope }) {
   // Rollback yang sudah terjadi: tawarkan membatalkannya (kembali ke keadaan sebelum rollback).
   const rawSafety = event.type === "checkpoint.restored" ? (event.payload as { safetyCheckpointId?: unknown }).safetyCheckpointId : undefined;
   const undoId = typeof rawSafety === "string" && rawSafety !== "" ? rawSafety : undefined;
+  // Event yang butuh perhatian (izin, kegagalan) diberi latar supaya menonjol saat menggulir cepat.
+  const loud = view.tone === "warn" || view.tone === "bad";
   return (
-    <li className={`rounded-lg border-l-4 bg-surface px-3 py-2 [contain-intrinsic-size:auto_56px] [content-visibility:auto] ${TONE_BORDER[view.tone]}`}>
+    <li className={`relative py-2 pl-7 [contain-intrinsic-size:auto_56px] [content-visibility:auto] ${loud ? "my-1 rounded-xl bg-surface pr-3" : ""}`}>
+      <span aria-hidden="true" className={`absolute top-[0.95rem] left-[0.1875rem] size-2.5 rounded-full ring-4 ${loud ? "ring-surface" : "ring-bg"} ${TONE_DOT[view.tone]}`} />
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-medium">{t(view.titleKey, view.titleParams)}</span>
+        <span className={`font-semibold ${view.tone === "bad" ? "text-danger" : ""}`}>{t(view.titleKey, view.titleParams)}</span>
         <time dateTime={event.ts} className="shrink-0 text-xs tabular-nums text-muted">
           {formatClock(event.ts, locale)}
         </time>

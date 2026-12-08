@@ -85,7 +85,7 @@ describe("memuat dan menampilkan riwayat", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Sesi Claude Code" })).toBeTruthy();
     expect(screen.getByText(/3 event/)).toBeTruthy();
-    expect(rows().map((r) => r.querySelector("span.font-medium")?.textContent)).toEqual(["Sesi dimulai", "Menjalankan Write", "Write selesai"]);
+    expect(rows().map((r) => r.querySelector("span.font-semibold")?.textContent)).toEqual(["Sesi dimulai", "Menjalankan Write", "Write selesai"]);
     expect(screen.getByText("/proyek/agentmon")).toBeTruthy();
     expect(screen.getByText("src/a.ts")).toBeTruthy();
   });
@@ -210,7 +210,7 @@ describe("real-time", () => {
     live(ev(4, { type: "tool.completed", payload: { toolName: "Terbaru", ok: true } }));
     live(e3);
     live(e3); // dua jalur membawa event yang sama
-    const titles = rows().map((r) => r.querySelector("span.font-medium")?.textContent);
+    const titles = rows().map((r) => r.querySelector("span.font-semibold")?.textContent);
     expect(titles.slice(-2)).toEqual(["Terlambat selesai", "Terbaru selesai"]);
     expect(rows()).toHaveLength(5);
     expect(screen.getByText(/5 event/)).toBeTruthy();
@@ -236,7 +236,7 @@ describe("real-time", () => {
     live(ev(12, { type: "tool.completed", payload: { toolName: "T12", ok: true } })); // sempat tiba langsung
     await act(async () => connection.onReady()); // koneksi pulih
     await waitFor(() => expect(rows()).toHaveLength(11));
-    const titles = rows().slice(5).map((r) => r.querySelector("span.font-medium")?.textContent);
+    const titles = rows().slice(5).map((r) => r.querySelector("span.font-semibold")?.textContent);
     expect(titles).toEqual(["T5 selesai", "T6 selesai", "T7 selesai", "T8 selesai", "T9 selesai", "T12 selesai"]);
   });
 });

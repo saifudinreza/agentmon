@@ -10,10 +10,16 @@ export const RISK_LABEL: Record<RiskLevel, MessageKey> = {
 };
 const SHAPE: Record<RiskLevel, string> = { high: "▲", medium: "◆", low: "●" };
 
+const PILL: Record<RiskLevel, string> = {
+  high: "bg-danger-soft text-danger",
+  medium: "bg-signal-soft text-warn-fg",
+  low: "bg-raised text-muted",
+};
+
 export function RiskBadge({ level }: { level: RiskLevel }) {
   const { t } = useI18n();
   return (
-    <span className={level === "high" ? "font-semibold text-danger" : ""}>
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap ${PILL[level]}`}>
       <span aria-hidden="true">{SHAPE[level]} </span>
       {t(RISK_LABEL[level])}
     </span>

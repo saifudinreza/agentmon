@@ -144,7 +144,7 @@ export function DevicesScreen({ focusHeading = false }: { focusHeading?: boolean
   const entries = useRelayEntries();
   return (
     <div className="flex flex-col gap-3">
-      <Link to="/" className="inline-flex min-h-11 items-center self-start text-sm text-muted underline">
+      <Link to="/" className="back-link">
         {t("approval.back")}
       </Link>
       <Heading focus={focusHeading} className="text-xl font-semibold">

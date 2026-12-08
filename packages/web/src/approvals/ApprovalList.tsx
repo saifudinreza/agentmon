@@ -1,6 +1,7 @@
 // Antrean izin yang menunggu keputusan, di beranda. Yang berisiko tinggi di atas (FR-27) dan tiap baris
 // menampilkan sisa waktu. Permintaan yang sudah lewat batas waktunya tidak ditampilkan (tidak bisa diputuskan).
 import type { PendingApproval } from "@agentmon/shared";
+import { useState, type CSSProperties } from "react";
 import { useI18n } from "../i18n/react";
 import { useRelayState, type RelayEntry } from "../relay/RelayProvider";
 import { cleanLine } from "../timeline/describe";
@@ -27,44 +28,87 @@ export function ApprovalList({ entry }: { entry: RelayEntry }) {
   const state = useRelayState(entry.store);
   const now = useNow();
   const items = state.approvals.filter((a) => !isExpired(a, now));
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    // Antrean kosong: katakan dengan jelas bahwa tidak ada yang perlu dilakukan, supaya pengguna tidak menebak-nebak.
+    if (!state.approvalsLoaded || state.status === "revoked") return null;
+    return (
+      <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5">
+        <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 size-5 shrink-0 text-ok" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="10" cy="10" r="8" />
+          <path d="M6.5 10.2l2.4 2.4 4.6-4.8" />
+        </svg>
+        <div>
+          <p className="font-bold">{t("home.calm.title")}</p>
+          <p className="text-sm text-muted">{t("home.calm.body")}</p>
+        </div>
+      </div>
+    );
+  }
 
   const machineName = (id: string) => state.machines.find((m) => m.id === id)?.name ?? entry.pairing.machines.find((m) => m.id === id)?.name ?? id;
 
   return (
-    <section aria-label={t("approval.queue.title")} className="rounded-2xl border border-warn bg-surface p-4">
-      <h2 className="text-lg font-semibold">
-        {t("approval.queue.title")} ({items.length})
+    <section aria-label={t("approval.queue.title")} className="flex flex-col gap-2.5">
+      <h2 className="flex items-center gap-2 px-1 text-[0.9375rem] font-bold text-signal">
+        <span aria-hidden="true" className="relative flex size-2.5">
+          <span className="absolute inset-0 animate-ping rounded-full bg-signal opacity-60 motion-reduce:hidden" />
+          <span className="relative size-2.5 rounded-full bg-signal" />
+        </span>
+        {t("approval.queue.title")}
+        <span className="rounded-full bg-signal-soft px-2 text-sm tabular-nums">{items.length}</span>
       </h2>
-      <ul className="mt-2 divide-y divide-line">
+      <ul className="flex flex-col gap-2.5">
         {items.map((approval) => {
           const left = remainingMs(approval, now);
           const level = approval.risk?.level;
+          const target = targetOf(approval);
+          const urgent = left < 60_000;
           return (
             <li key={`${approval.machineId}/${approval.approvalId}`}>
               <Link
                 to={approvalPath(approval.machineId, approval.approvalId)}
                 aria-label={`${t("approval.queue.item", { tool: approval.toolName })}. ${t("approval.remaining", { time: formatRemaining(left) })}`}
-                className="flex min-h-11 flex-col justify-center py-2 active:opacity-70"
+                className={`relative flex flex-col gap-2 overflow-hidden rounded-2xl border bg-surface px-4 pt-3.5 pb-4 shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset] transition-transform active:scale-[0.985] ${level === "high" ? "border-danger/50" : "border-signal/35"}`}
               >
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="font-medium">{cleanLine(approval.toolName, 60)}</span>
-                  <span className={`text-sm tabular-nums ${left < 60_000 ? "text-danger" : "text-muted"}`}>{t("approval.remaining", { time: formatRemaining(left) })}</span>
-                </span>
-                {(level || targetOf(approval)) && (
-                  <span className="text-sm text-muted">
+                <span className="flex items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-[1.0625rem] font-bold">{cleanLine(approval.toolName, 60)}</span>
                     {level ? <RiskBadge level={level} /> : null}
-                    {level && targetOf(approval) ? " · " : null}
-                    {targetOf(approval)}
                   </span>
-                )}
+                  <span className={`shrink-0 text-sm font-semibold tabular-nums ${urgent ? "text-danger" : "text-signal"}`}>{t("approval.remaining", { time: formatRemaining(left) })}</span>
+                </span>
+                {target && <span className="line-clamp-4 rounded-lg bg-bg/70 px-2.5 py-1.5 font-mono text-[0.875rem] whitespace-pre-wrap text-fg wrap-anywhere">{target}</span>}
                 {approval.risk?.reasons[0] && <span className="text-sm text-muted">{cleanLine(approval.risk.reasons[0].message, 120)}</span>}
-                <span className="text-xs text-muted">{machineName(approval.machineId)}</span>
+                <span className="flex items-center justify-between gap-3 text-xs text-muted">
+                  <span className="truncate">{machineName(approval.machineId)}</span>
+                  <span aria-hidden="true" className="chevron" />
+                </span>
+                <TimeBar approval={approval} left={left} urgent={urgent} />
               </Link>
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/**
+ * Bilah tipis di tepi bawah kartu yang menyusut sampai waktu habis: sisa waktu terbaca sekilas tanpa membaca angka.
+ * Panjang awal dan durasi dihitung SEKALI saat kartu muncul; selebihnya animasi CSS (tidak digambar ulang tiap detik).
+ */
+function TimeBar({ approval, left, urgent }: { approval: PendingApproval; left: number; urgent: boolean }) {
+  const [start] = useState(() => {
+    const total = Date.parse(approval.expiresAt) - Date.parse(approval.requestedAt);
+    const from = total > 0 ? Math.min(1, Math.max(0, left / total)) : 1;
+    return { from, duration: Math.max(0, left) };
+  });
+  return (
+    <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-line/50">
+      <span
+        className={`drain block h-full ${urgent ? "bg-danger" : "bg-signal"}`}
+        style={{ "--from": start.from, "--duration": `${start.duration}ms` } as CSSProperties}
+      />
+    </span>
   );
 }

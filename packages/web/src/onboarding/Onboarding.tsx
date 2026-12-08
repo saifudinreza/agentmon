@@ -119,7 +119,7 @@ export function Onboarding({ focusHeading = false, env: injectedEnv, pushEnv }: 
           {t("guide.finished")}
         </p>
       )}
-      <Link to="/" className="inline-flex min-h-11 items-center self-start text-sm underline">
+      <Link to="/" className="back-link">
         {t("guide.back")}
       </Link>
     </div>

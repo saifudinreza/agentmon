@@ -65,16 +65,16 @@ describe("aksesibilitas tombol tema", () => {
     stubMatchMedia(true);
     renderApp();
     const button = screen.getByRole("button", { name: /Ganti tema/ });
-    expect(button.textContent).toBe("Tema: Otomatis");
+    expect(button.textContent).toBe("Tema: Gelap");
     expect(button.getAttribute("aria-label")).toContain(button.textContent as string);
     // Pencarian dengan teks yang terlihat (seperti kontrol suara) menemukan tombolnya.
-    expect(screen.getByRole("button", { name: /Tema: Otomatis/ })).toBe(button);
+    expect(screen.getByRole("button", { name: /Tema: Gelap/ })).toBe(button);
   });
 
   test("nama aksesibel ikut berubah setiap kali tema diputar, dan selalu memuat teks yang terlihat", () => {
     stubMatchMedia(true);
     renderApp();
-    for (const mode of ["Terang", "Gelap", "Otomatis"]) {
+    for (const mode of ["Otomatis", "Terang", "Gelap"]) {
       fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
       const button = screen.getByRole("button", { name: new RegExp(`Tema: ${mode}`) });
       expect(button.textContent).toBe(`Tema: ${mode}`);
@@ -86,8 +86,8 @@ describe("aksesibilitas tombol tema", () => {
     stubMatchMedia(true);
     renderApp("en");
     const button = screen.getByRole("button", { name: /Change theme/ });
-    expect(button.textContent).toBe("Theme: Automatic");
-    expect(button.getAttribute("aria-label")).toBe("Change theme. Theme: Automatic");
+    expect(button.textContent).toBe("Theme: Dark");
+    expect(button.getAttribute("aria-label")).toBe("Change theme. Theme: Dark");
   });
 });
 
@@ -121,24 +121,29 @@ describe("offline", () => {
 });
 
 describe("tema", () => {
-  test("mengikuti HP bila belum memilih: HP gelap -> gelap", () => {
+  test("belum memilih: gelap (tema utama)", () => {
     stubMatchMedia(true);
     renderApp();
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 
-  test("mengikuti HP bila belum memilih: HP terang -> terang, dan warna bilah status ikut", () => {
+  test("belum memilih: tetap gelap walau HP terang, dan warna bilah status ikut", () => {
     stubMatchMedia(false);
     renderApp();
-    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(THEME_COLORS.light);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(THEME_COLORS.dark);
   });
 
-  test("tombol memutar pilihan: otomatis -> terang -> gelap -> otomatis, dan menyimpannya", () => {
-    stubMatchMedia(true);
+  test("tombol memutar pilihan: gelap -> otomatis -> terang -> gelap, dan menyimpannya", () => {
+    stubMatchMedia(false);
     renderApp();
     const button = () => screen.getByRole("button", { name: /Ganti tema/ });
+    expect(button().textContent).toBe("Tema: Gelap");
+
+    fireEvent.click(button());
     expect(button().textContent).toBe("Tema: Otomatis");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light"); // HP terang
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("system");
 
     fireEvent.click(button());
     expect(button().textContent).toBe("Tema: Terang");
@@ -148,10 +153,7 @@ describe("tema", () => {
     fireEvent.click(button());
     expect(button().textContent).toBe("Tema: Gelap");
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-
-    fireEvent.click(button());
-    expect(button().textContent).toBe("Tema: Otomatis");
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("system");
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
   });
 
   test("pilihan yang tersimpan dipulihkan saat aplikasi dibuka lagi, meski HP berkata lain", () => {
@@ -163,6 +165,7 @@ describe("tema", () => {
 
   test("pada mode otomatis, tema ikut berubah saat pengaturan HP berubah", () => {
     const media = stubMatchMedia(false);
+    window.localStorage.setItem(THEME_STORAGE_KEY, "system");
     renderApp();
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
     act(() => media.setDark(true));
@@ -199,6 +202,8 @@ describe("tema", () => {
     });
     try {
       renderApp();
+      // Gelap -> otomatis (HP gelap) -> terang.
+      fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
       fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
       expect(document.documentElement.getAttribute("data-theme")).toBe("light");
     } finally {

@@ -286,6 +286,12 @@ importers:
       '@agentmon/shared':
         specifier: workspace:*
         version: link:../shared
+      '@fontsource-variable/atkinson-hyperlegible-mono':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/atkinson-hyperlegible-next':
+        specifier: 5.3.1
+        version: 5.3.1
       fflate:
         specifier: 0.8.2
         version: 0.8.2
@@ -1368,6 +1374,12 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource-variable/atkinson-hyperlegible-mono@5.3.1':
+    resolution: {integrity: sha512-IH4JIbT3nCSfE59JmTNwR4WEixnvHmPDAWSO3v9hnamV4dn96418CjW1Y9YpaoqOH+TWZvbxxkaFflgfNlncCQ==}
+
+  '@fontsource-variable/atkinson-hyperlegible-next@5.3.1':
+    resolution: {integrity: sha512-5WrRLGrLfPmNgLWayN2e5PF7VUk6UE9D1FhQ0QVWZJ4vvCyet5+4n0egqBYTtituEr6JGl/L3DUk2Rd11sl3uA==}
 
   '@hono/node-server@2.1.6':
     resolution: {integrity: sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ==}
@@ -4725,6 +4737,10 @@ snapshots:
       levn: 0.4.1
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource-variable/atkinson-hyperlegible-mono@5.3.1': {}
+
+  '@fontsource-variable/atkinson-hyperlegible-next@5.3.1': {}
 
   '@hono/node-server@2.1.6(hono@4.13.17)':
     dependencies:

@@ -75,12 +75,12 @@ export function TimelineList({ events }: { events: readonly Envelope[] }) {
             stick.current = false;
             setWindowSize((size) => size + WINDOW_SIZE);
           }}
-          className="mb-2 min-h-11 w-full rounded-lg border border-line bg-surface px-4 text-sm"
+          className="mb-2 min-h-11 w-full rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-accent active:bg-raised"
         >
           {t("timeline.earlier", { count: Math.min(hidden, WINDOW_SIZE) })}
         </button>
       )}
-      <ol aria-label={t("timeline.list")} className="flex flex-col gap-1.5">
+      <ol aria-label={t("timeline.list")} className="relative flex flex-col before:absolute before:top-3 before:bottom-3 before:left-[0.4375rem] before:w-px before:bg-line">
         {shown.map((event) => (
           <EventRow key={event.id} event={event} />
         ))}
@@ -94,7 +94,7 @@ export function TimelineList({ events }: { events: readonly Envelope[] }) {
             seen.current = events.length;
             setUnseen(0);
           }}
-          className="fixed left-1/2 z-10 min-h-11 -translate-x-1/2 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent shadow-lg active:opacity-80"
+          className="fixed left-1/2 z-10 min-h-11 -translate-x-1/2 rounded-full bg-accent px-5 text-sm font-bold text-on-accent shadow-[0_8px_24px_-6px_rgb(0_0_0/0.6)] active:opacity-80"
           style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
         >
           {t("timeline.new", { count: unseen })}

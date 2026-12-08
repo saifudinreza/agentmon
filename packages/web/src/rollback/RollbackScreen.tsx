@@ -50,7 +50,7 @@ export function rollbackPath(machineId: string, checkpointId: string): string {
 function BackLink() {
   const { t } = useI18n();
   return (
-    <Link to="/" className="inline-flex min-h-11 items-center self-start text-sm text-muted underline">
+    <Link to="/" className="back-link">
       {t("approval.back")}
     </Link>
   );

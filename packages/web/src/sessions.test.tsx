@@ -155,7 +155,7 @@ describe("beranda: laptop dan sesi", () => {
     relay.fail.machines = new RelayApiError("unauthorized");
     renderApp();
     await act(async () => connection.onReady());
-    await waitFor(() => expect(screen.getByText("Perangkat dicabut", { selector: "p.font-semibold" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Perangkat dicabut", { selector: "p.font-bold" })).toBeTruthy());
     expect(screen.getByText(/Pasangkan ulang dengan QR baru/)).toBeTruthy();
   });
 

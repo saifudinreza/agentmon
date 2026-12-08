@@ -67,7 +67,7 @@ export function reviewOf(envelope: Envelope): ReviewEvent | undefined {
 function BackLink({ machineId, sessionId }: { machineId: string; sessionId: string }) {
   const { t } = useI18n();
   return (
-    <Link to={`/s/${encodeURIComponent(machineId)}/${encodeURIComponent(sessionId)}`} className="inline-flex min-h-11 items-center self-start text-sm text-muted underline">
+    <Link to={`/s/${encodeURIComponent(machineId)}/${encodeURIComponent(sessionId)}`} className="back-link">
       {t("turn.back")}
     </Link>
   );

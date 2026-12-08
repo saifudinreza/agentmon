@@ -287,3 +287,45 @@ describe("diff di layar keputusan (penampil dimuat belakangan)", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+describe("bantuan untuk pengguna awam", () => {
+  test("antrean kosong: kartu menjelaskan tidak ada yang perlu diputuskan (bukan region antrean)", async () => {
+    renderApp();
+    await sync();
+    expect(screen.getByText("Tidak ada yang perlu diputuskan")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Menunggu keputusan" })).toBeNull();
+  });
+
+  test("layar keputusan menjelaskan permintaan dan level risiko dengan kalimat biasa", async () => {
+    relay.data.approvals = [pending("a1", { risk: { level: "high", reasons: [] } })];
+    renderApp("/a/m1/a1");
+    await sync();
+    expect(screen.getByText("Agent ingin menjalankan perintah di terminal laptop Anda.")).toBeTruthy();
+    expect(screen.getByText(/sulit dibatalkan/)).toBeTruthy();
+    // Akibat tiap tombol dibacakan sebagai keterangan, tanpa mengubah namanya.
+    expect(screen.getByRole("button", { name: "Tolak" }).getAttribute("aria-describedby")).toBe("approval-deny-hint");
+    expect(document.getElementById("approval-deny-hint")?.textContent).toBe("Agent berhenti dan membaca alasan Anda");
+  });
+
+  test("alat yang tidak dikenal tetap dijelaskan dengan namanya", async () => {
+    relay.data.approvals = [pending("a1", { toolName: "mcp__db__query", toolInput: {} })];
+    renderApp("/a/m1/a1");
+    await sync();
+    expect(screen.getByText('Agent ingin memakai alat "mcp__db__query".')).toBeTruthy();
+  });
+
+  test("alasan siap pakai mengisi kolom alasan, mengetuknya lagi mengosongkan, dan Tolak mengirimnya", async () => {
+    relay.data.approvals = [pending("a1")];
+    renderApp("/a/m1/a1");
+    await sync();
+    const chip = screen.getByRole("button", { name: "Jangan hapus berkas apa pun." });
+    fireEvent.click(chip);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Jangan hapus berkas apa pun.");
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chip);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Tanya saya dulu sebelum melanjutkan." }));
+    fireEvent.click(screen.getByRole("button", { name: "Tolak" }));
+    expect((sent[0]?.body as Record<string, unknown>).comment).toBe("Tanya saya dulu sebelum melanjutkan.");
+  });
+});

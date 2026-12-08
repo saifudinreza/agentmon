@@ -31,11 +31,20 @@ function Shell() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg text-fg pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-      <header className="sticky top-0 z-10 border-b border-line bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex min-h-14 w-full max-w-xl items-center justify-between gap-3 px-4 py-1">
-          <div className="flex flex-col">
-            <h1 className="text-lg font-semibold leading-tight tracking-tight">{t("app.name")}</h1>
-            <ConnectionChip />
+      <header className="sticky top-0 z-20 border-b border-line/70 bg-bg/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="mx-auto flex min-h-14 w-full max-w-xl items-center justify-between gap-3 px-4 py-1.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {/* Tanda aplikasi: mata jaga yang mengawasi agent. Hiasan, jadi disembunyikan dari pembaca layar. */}
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7 shrink-0 text-accent">
+              <rect x="1.5" y="1.5" width="21" height="21" rx="7" fill="currentColor" opacity=".16" />
+              <path d="M5 12c1.9-3.3 4.2-5 7-5s5.1 1.7 7 5c-1.9 3.3-4.2 5-7 5s-5.1-1.7-7-5Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+              <circle cx="12" cy="12" r="2.7" fill="var(--c-signal)" />
+              <circle cx="12" cy="12" r="1.1" fill="var(--c-bg)" />
+            </svg>
+            <div className="flex min-w-0 flex-col">
+              <h1 className="text-[1.0625rem] font-bold leading-tight">{t("app.name")}</h1>
+              <ConnectionChip />
+            </div>
           </div>
           <button
             type="button"
@@ -44,7 +53,7 @@ function Shell() {
             // terlihat (WCAG 2.5.3). Kalau hanya "Ganti tema", pengguna tidak pernah mendengar tema
             // yang sedang aktif, dan ucapan "ketuk Tema Otomatis" tidak menemukan tombolnya.
             aria-label={`${t("theme.toggle")}. ${themeLabel}`}
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm text-muted active:opacity-70"
+            className="min-h-11 rounded-full px-3 text-sm text-muted active:bg-raised"
           >
             {themeLabel}
           </button>
@@ -52,17 +61,18 @@ function Shell() {
       </header>
 
       {!online && (
-        <div role="status" className="border-b border-line bg-warn-bg px-4 py-2 text-center text-sm text-warn-fg">
+        <div role="status" className="border-b border-signal/30 bg-signal-soft px-4 py-2.5 text-center text-sm text-warn-fg">
           {t("offline.banner")}
         </div>
       )}
 
       {firstEntry && <StaleNotificationCleaner entry={firstEntry} />}
 
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pt-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
         <Routes />
       </main>
     </div>
+
   );
 }
 
