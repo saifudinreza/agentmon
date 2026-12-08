@@ -171,7 +171,7 @@ pnpm --filter @agentmon/bridge cli resume
 
 Batasnya: ini menutup jalur API lokal, bukan membuat batas antar-proses. Agent yang diizinkan menjalankan perintah apa saja sebagai kamu masih bisa menghentikan daemon dan menjalankannya lagi dengan opsi itu, memasangkan perangkat baru, mengubah `policy.json`, atau mencopot hook.
 
-`pause` untuk saat kamu duduk di depan laptop dan ingin menjawab di terminal: aksi yang sedang menunggu langsung dilepas, sehingga prompt terminal muncul saat itu juga, dan aksi berikutnya tidak ditahan sampai `resume`.
+`pause` untuk saat kamu duduk di depan laptop dan ingin menjawab di terminal: aksi yang sedang menunggu langsung dilepas, sehingga prompt terminal muncul saat itu juga, dan aksi berikutnya tidak ditahan sampai `resume`. Untuk perubahan berkas (`PreToolUse`) jawabannya `ask`, supaya prompt tetap muncul walau mode `acceptEdits` atau ada aturan allow (juga saat daemon berhenti, sesi berakhir, atau terima sebagian batal). Waktu habis tetap "tanpa keputusan".
 
 | Endpoint | Fungsi |
 |---|---|

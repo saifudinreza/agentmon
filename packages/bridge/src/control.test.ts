@@ -166,7 +166,7 @@ describe("endpoint kontrol", () => {
     expect(d.control.isPaused()).toBe(false);
   });
 
-  test("hook yang menunggu dilepas oleh /pause dan dijawab {} (tanpa keputusan)", async () => {
+  test("hook yang menunggu dilepas oleh /pause dan dijawab ask (bukan persetujuan)", async () => {
     const d = await start();
     const hook = send(d, "POST", "/hook", { body: hookBody });
     await vi.waitFor(() => expect(d.approvals.listPending()).toHaveLength(1));
@@ -177,7 +177,7 @@ describe("endpoint kontrol", () => {
 
     const answered = await hook;
     expect(answered.status).toBe(200);
-    expect(answered.body).toEqual({});
+    expect(answered.body).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
   });
 
   test("keputusan lewat /decision membebaskan hook yang menunggu dengan jawaban allow", async () => {

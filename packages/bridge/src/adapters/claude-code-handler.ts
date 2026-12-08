@@ -192,6 +192,10 @@ function safeRealpath(path: string): string | undefined {
   }
 }
 
+const ASK_IN_TERMINAL = {
+  hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "AgentMon melepas permintaan ini tanpa persetujuan. Putuskan di sini." },
+};
+
 export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): HookHandler {
   // "??" = kalau yang kiri tidak diisi, pakai yang kanan.
   const now = options.now ?? (() => new Date());
@@ -488,7 +492,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
 
   // Menerjemahkan keputusan "terima sebagian" menjadi jawaban hook.
   //   - Berhasil disusun: izinkan dengan input yang sudah disaring, disertai catatan untuk agent (Claude tidak diberi tahu bila inputnya diubah).
-  //   - Berkas atau usulan berubah selama menunggu, atau keputusan tidak pas dengan hunk: TIDAK diterapkan; kembali ke alur izin normal.
+  //   - Berkas atau usulan berubah selama menunggu, atau keputusan tidak pas dengan hunk: TIDAK diterapkan; ditanyakan di terminal (`ask`, #139).
   //   - Tidak bisa disusun dengan aman (alat lain, akhir baris campuran, verifikasi gagal): tolak utuh dengan komentar per hunk (cadangan).
   const partialResponse = async (hold: HoldCandidate, diff: FileDiff | undefined, outcome: ApprovalOutcome, logger: HookContext["logger"]): Promise<HookResponse> => {
     if (hold.point !== "PreToolUse" || diff === undefined || outcome.hunks === undefined) {
@@ -606,7 +610,13 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     // Di PreToolUse itu berarti PermissionRequest menyusul; catat supaya tidak ditahan lagi.
     // Terima sebagian (#039): disusun ulang dari hunk yang diterima. Bila tidak bisa disusun, hasilnya cadangan atau alur izin normal.
     const response = outcome.status === "partially_approved" ? await partialResponse(hold, diff, outcome, logger) : toClaudeDecision(hold.point, outcome);
-    if (response === undefined && hold.point === "PreToolUse") markReleased(hold);
+    if (response === undefined && hold.point === "PreToolUse") {
+      markReleased(hold);
+      // Dilepas (pause, daemon berhenti, SessionEnd) atau terima sebagian yang batal: "tanpa keputusan" akan MENJALANKAN aksinya di mode
+      // acceptEdits atau bila ada aturan allow, padahal tidak ada yang menyetujui (issue #139). `ask` memaksa prompt terminal.
+      // Waktu habis sengaja tetap tanpa keputusan: kembali ke perilaku agent tanpa AgentMon.
+      if (outcome.status !== "timed_out") return ASK_IN_TERMINAL;
+    }
     return response;
   };
 

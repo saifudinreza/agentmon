@@ -312,15 +312,15 @@ describe("kegagalan tidak pernah menjadi persetujuan", () => {
     expect(s.events.at(-1)?.payload).toMatchObject({ status: "timed_out" });
   });
 
-  test("dibatalkan -> tanpa keputusan", async () => {
+  test("dibatalkan -> ask di terminal, bukan diam-diam jalan (#139)", async () => {
     const s = setup();
     const response = s.handler(load("PreToolUse.Write.json"), s.context);
     await s.waitPending();
     s.approvals.cancelAll();
-    expect(await response).toBeUndefined();
+    expect(await response).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
   });
 
-  test("terima sebagian pada usulan tanpa hunk yang bisa dipilih -> kembali ke alur normal, tidak diterapkan", async () => {
+  test("terima sebagian pada usulan tanpa hunk yang bisa dipilih -> ask di terminal, tidak diterapkan", async () => {
     const s = setup();
     const response = s.handler(load("PreToolUse.Edit.json"), s.context);
     await s.waitPending();
@@ -330,7 +330,7 @@ describe("kegagalan tidak pernah menjadi persetujuan", () => {
         { hunkId: "h2", decision: "reject" },
       ],
     });
-    expect(await response).toBeUndefined();
+    expect(await response).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
     expect(s.logs.join("\n")).toContain("terima sebagian tidak diterapkan (invalid_decisions): kembali ke alur izin normal");
   });
 
@@ -347,11 +347,29 @@ describe("kegagalan tidak pernah menjadi persetujuan", () => {
     expect(s.logs.join("\n")).toContain("mesin rusak");
   });
 
-  test("daemon berhenti saat menunggu -> tanpa keputusan", async () => {
+  test("daemon berhenti saat menunggu -> ask di terminal", async () => {
     const s = setup();
     const response = s.handler(load("PreToolUse.Write.json"), s.context);
     await s.waitPending();
     s.approvals.close();
+    expect(await response).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
+  });
+});
+
+describe("melepas tahanan bukan persetujuan (#139)", () => {
+  test("acceptEdits: SessionEnd saat menunggu -> ask, bukan tanpa keputusan", async () => {
+    const s = setup();
+    const response = s.handler({ ...load("PreToolUse.Write.json"), permission_mode: "acceptEdits" }, s.context);
+    await s.waitPending();
+    await s.handler(load("SessionEnd.json"), s.context);
+    expect(await response).toMatchObject({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask" } });
+  });
+
+  test("PermissionRequest yang dibatalkan tetap tanpa keputusan (Claude memang akan bertanya)", async () => {
+    const s = setup();
+    const response = s.handler(load("PermissionRequest.Bash.json"), s.context);
+    await s.waitPending();
+    s.approvals.cancelAll();
     expect(await response).toBeUndefined();
   });
 });
@@ -376,7 +394,7 @@ describe("penahanan mati, dijeda, atau mode bypass", () => {
     const response = s.handler(load("PreToolUse.Write.json"), s.context);
     await s.waitPending();
     expect(s.control.pause()).toBe(1);
-    expect(await response).toBeUndefined();
+    expect(await response).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
     await flush();
     expect(s.events.at(-1)?.payload).toMatchObject({ status: "cancelled" });
   });

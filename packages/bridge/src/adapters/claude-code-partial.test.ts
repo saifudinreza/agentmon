@@ -60,7 +60,7 @@ describe("terima sebagian lewat penangan hook", () => {
     expect(s.events.some((e) => e.type === "approval.resolved")).toBe(true);
   });
 
-  test("berkas berubah selama menunggu keputusan: tidak diterapkan, kembali ke alur izin normal (tanpa jawaban)", async () => {
+  test("berkas berubah selama menunggu keputusan: tidak diterapkan, ask di terminal", async () => {
     const old = lines(40);
     const path = join(dir, "b.txt");
     writeFileSync(path, `${old.join("\n")}\n`);
@@ -72,7 +72,7 @@ describe("terima sebagian lewat penangan hook", () => {
       { hunkId: "h1", decision: "approve" },
       { hunkId: "h2", decision: "reject" },
     ]);
-    expect(await response).toBeUndefined();
+    expect(await response).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
     expect(s.logs.join("\n")).toContain("terima sebagian tidak diterapkan (changed)");
   });
 
@@ -94,7 +94,7 @@ describe("terima sebagian lewat penangan hook", () => {
     expect(String(answer.hookSpecificOutput.permissionDecisionReason)).toContain("Tidak ada yang diterapkan");
   });
 
-  test("keputusan yang tidak mencakup semua hunk: tidak diterapkan, alur izin normal", async () => {
+  test("keputusan yang tidak mencakup semua hunk: tidak diterapkan, ask di terminal", async () => {
     const old = lines(40);
     const path = join(dir, "d.txt");
     writeFileSync(path, `${old.join("\n")}\n`);
@@ -105,7 +105,7 @@ describe("terima sebagian lewat penangan hook", () => {
       { hunkId: "h1", decision: "approve" },
       { hunkId: "h9", decision: "reject" },
     ]);
-    expect(await response).toBeUndefined();
+    expect(await response).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
     expect(s.logs.join("\n")).toContain("invalid_decisions");
   });
 
