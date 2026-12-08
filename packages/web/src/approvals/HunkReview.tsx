@@ -191,7 +191,7 @@ export function HunkReview({
                 <button type="button" onClick={() => setConfirmingApprove(false)} className="min-h-12 rounded-lg border border-line px-4 font-semibold">
                   {t("hunk.confirm.back")}
                 </button>
-                <button type="button" onClick={() => choose("approve")} className="min-h-12 rounded-lg bg-danger px-4 font-semibold text-on-accent">
+                <button type="button" onClick={() => choose("approve")} className="min-h-12 rounded-lg bg-danger px-4 font-semibold text-bg">
                   {t("hunk.confirm.yes")}
                 </button>
               </div>

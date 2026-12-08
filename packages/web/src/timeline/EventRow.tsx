@@ -9,7 +9,7 @@ import { formatClock } from "./format";
 
 // Titik di rel timeline menurut "nada" event: permintaan izin menonjol, kegagalan merah, dan seterusnya.
 const TONE_DOT: Record<Tone, string> = {
-  neutral: "bg-muted/60",
+  neutral: "bg-muted",
   ok: "bg-ok",
   warn: "bg-signal",
   bad: "bg-danger",

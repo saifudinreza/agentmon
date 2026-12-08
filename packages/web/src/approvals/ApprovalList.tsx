@@ -30,7 +30,8 @@ export function ApprovalList({ entry }: { entry: RelayEntry }) {
   const items = state.approvals.filter((a) => !isExpired(a, now));
   if (items.length === 0) {
     // Antrean kosong: katakan dengan jelas bahwa tidak ada yang perlu dilakukan, supaya pengguna tidak menebak-nebak.
-    if (!state.approvalsLoaded || state.status === "revoked") return null;
+    // Hanya saat tersambung: offline, antrean di HP bisa usang, jadi "tidak ada" belum tentu benar.
+    if (!state.approvalsLoaded || state.status !== "online") return null;
     return (
       <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5">
         <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 size-5 shrink-0 text-ok" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -100,11 +101,13 @@ export function ApprovalList({ entry }: { entry: RelayEntry }) {
 function TimeBar({ approval, left, urgent }: { approval: PendingApproval; left: number; urgent: boolean }) {
   const [start] = useState(() => {
     const total = Date.parse(approval.expiresAt) - Date.parse(approval.requestedAt);
-    const from = total > 0 ? Math.min(1, Math.max(0, left / total)) : 1;
-    return { from, duration: Math.max(0, left) };
+    // Tanggal tidak sah (NaN) atau terbalik: bilah penuh lalu tetap menyusut sesuai sisa waktu.
+    const from = Number.isFinite(total) && total > 0 ? Math.min(1, Math.max(0, left / total)) : 1;
+    return { from, duration: Number.isFinite(left) ? Math.max(0, left) : 0 };
   });
   return (
-    <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-line/50">
+    // Dengan "kurangi gerakan", bilah disembunyikan (bilah diam menyesatkan); sisa waktu tetap tertulis sebagai angka.
+    <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-line/50 motion-reduce:hidden">
       <span
         className={`drain block h-full ${urgent ? "bg-danger" : "bg-signal"}`}
         style={{ "--from": start.from, "--duration": `${start.duration}ms` } as CSSProperties}

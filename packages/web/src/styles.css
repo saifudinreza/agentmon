@@ -76,14 +76,14 @@
   --c-line: #dcdad2;
   --c-accent: #4a52c4;
   --c-accent-soft: #e4e5f8;
-  --c-signal: #9a6100;
+  --c-signal: #875400;
   --c-signal-soft: #f8ebcf;
   --c-warn-bg: #f8ebcf;
   --c-warn-fg: #6b4300;
   --c-danger: #b3261e;
   --c-danger-soft: #f9e1dd;
-  --c-ok: #1f7a4a;
-  --c-warn: #9a6100;
+  --c-ok: #17663c;
+  --c-warn: #875400;
   --c-info: #2958b8;
   --c-on-accent: #ffffff;
 }
@@ -213,9 +213,10 @@ textarea:focus-visible {
   animation: drain var(--duration, 60s) linear forwards;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .drain {
-    animation: none;
-    transform: scaleX(var(--from, 1));
-  }
+/* Dengan "kurangi gerakan", bilahnya disembunyikan oleh ApprovalList (motion-reduce:hidden): bilah diam menyesatkan. */
+
+/* Layar keputusan: bilah tombol menempel di bawah. Saat fokus berpindah (Tab) atau halaman menggulir ke sebuah elemen,
+   browser menyisakan ruang setinggi bilah supaya elemen itu tidak tersembunyi di baliknya (WCAG 2.4.11). */
+html:has(.decision-bar) {
+  scroll-padding-bottom: 9rem;
 }

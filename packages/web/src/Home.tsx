@@ -107,7 +107,7 @@ function RelaySection({ entry }: { entry: RelayEntry }) {
                       >
                         <span
                           aria-hidden="true"
-                          className={`size-2 shrink-0 rounded-full ${status === "active" ? "bg-ok shadow-[0_0_0_4px_color-mix(in_srgb,var(--c-ok)_18%,transparent)]" : "bg-line"}`}
+                          className={`size-2 shrink-0 rounded-full ${status === "active" ? "bg-ok shadow-[0_0_0_4px_color-mix(in_srgb,var(--c-ok)_18%,transparent)]" : "bg-muted"}`}
                         />
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="flex items-baseline justify-between gap-3">

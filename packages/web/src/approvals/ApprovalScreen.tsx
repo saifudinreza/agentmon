@@ -50,14 +50,30 @@ const LEVEL_BOX: Record<RiskLevel, string> = {
 // Jenis alat dikelompokkan supaya bisa dijelaskan ke orang awam tanpa istilah teknis.
 type ToolKind = "bash" | "write" | "edit" | "read" | "web" | "other";
 
+// Hanya nama alat bawaan yang dikenal persis. Mencocokkan potongan kata salah golong (alat MCP "execute_sql"
+// bukan terminal); alat yang tidak dikenal dijelaskan dengan namanya sendiri.
+const KNOWN_TOOLS: Record<string, ToolKind> = {
+  bash: "bash",
+  powershell: "bash",
+  shell: "bash",
+  local_shell: "bash",
+  exec_command: "bash",
+  write: "write",
+  edit: "edit",
+  multiedit: "edit",
+  notebookedit: "edit",
+  apply_patch: "edit",
+  read: "read",
+  notebookread: "read",
+  glob: "read",
+  grep: "read",
+  ls: "read",
+  webfetch: "web",
+  websearch: "web",
+};
+
 export function toolKind(toolName: string): ToolKind {
-  const name = toolName.toLowerCase();
-  if (name === "bash" || name === "powershell" || name.includes("shell") || name.includes("exec")) return "bash";
-  if (name === "write") return "write";
-  if (name.includes("edit") || name.includes("patch")) return "edit";
-  if (name === "read" || name === "glob" || name === "grep" || name === "ls") return "read";
-  if (name.startsWith("web")) return "web";
-  return "other";
+  return Object.hasOwn(KNOWN_TOOLS, toolName.toLowerCase()) ? (KNOWN_TOOLS[toolName.toLowerCase()] as ToolKind) : "other";
 }
 
 const KIND_ICON: Record<ToolKind, ReactNode> = {
@@ -85,6 +101,23 @@ function PlainExplanation({ toolName }: { toolName: string }) {
 
 // Alasan penolakan siap pakai: orang awam tidak perlu merangkai kalimat untuk agent.
 const QUICK_REASONS = ["approval.reason.delete", "approval.reason.ask", "approval.reason.safer", "approval.reason.wait"] as const;
+
+/**
+ * Menambah alasan siap pakai ke BELAKANG teks yang sudah ada (tidak pernah menimpa ketikan pengguna), atau
+ * mencabut alasan itu saja bila sudah ada. Hasil tidak melebihi batas panjang kolom.
+ */
+export function toggleReason(current: string, reason: string): string {
+  if (current.includes(reason)) {
+    return current
+      .replace(reason, "")
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/\n{2,}/g, "\n")
+      .trim();
+  }
+  const base = current.trimEnd();
+  const next = base === "" ? reason : `${base} ${reason}`;
+  return next.length > MAX_COMMENT ? current : next;
+}
 
 /** Getaran singkat sebagai tanda keputusan terkirim (hanya di HP yang mendukung; diam bila tidak). */
 function buzz(pattern: number | number[]) {
@@ -397,13 +430,13 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
             <div className="flex flex-wrap gap-2">
               {QUICK_REASONS.map((key) => {
                 const text = t(key);
-                const chosen = comment.trim() === text;
+                const chosen = comment.includes(text);
                 return (
                   <button
                     key={key}
                     type="button"
                     aria-pressed={chosen}
-                    onClick={() => setComment(chosen ? "" : text)}
+                    onClick={() => setComment((current) => toggleReason(current, text))}
                     className={`min-h-10 rounded-full border px-3.5 text-left text-sm transition-colors active:scale-[0.97] ${chosen ? "border-accent bg-accent-soft font-bold text-accent" : "border-line bg-bg text-fg"}`}
                   >
                     {text}
@@ -445,7 +478,10 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
 
       {/* Tombol keputusan menempel di bawah layar: terjangkau jempol tanpa menggulir isi permintaan yang panjang.
           Tombol tetap tampil (mati) saat keputusan tidak mungkin lagi; alasannya terbaca di status di atasnya. */}
-      <div className="sticky bottom-0 z-10 -mx-4 mt-1 border-t border-line bg-bg/90 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
+      {/* Selama "Tinjau per bagian", keputusan diambil di kartu bagian itu sendiri: bilah ini disembunyikan supaya tidak
+          ada dua tombol Tolak dan Setujui tidak menyetujui seluruh berkas tanpa sengaja. */}
+      {!hunkMode && (
+      <div className="decision-bar sticky bottom-0 z-10 -mx-4 mt-1 border-t border-line bg-bg/90 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
           {confirming && canApprove && (
             <div
               role="alertdialog"
@@ -516,6 +552,7 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
             <span id="approval-approve-hint">{t("approval.approve.hint")}</span>
           </div>
       </div>
+      )}
     </div>
   );
 }
