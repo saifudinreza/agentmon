@@ -375,7 +375,7 @@ describe("review #87: pelacakan perubahan tidak bergantung pada mode, jeda, atau
 
   test.each(["bypassPermissions", "plan", "auto", "dontAsk"])("edit di mode %s, lalu pindah ke mode default: npm test ditanyakan", async (permission_mode) => {
     const h = harness({ rules });
-    expect(await h.run(h.edit("src/a.ts", { permission_mode }))).toBeUndefined(); // di mode itu AgentMon tidak ikut memutuskan
+    expect(JSON.stringify(await h.run(h.edit("src/a.ts", { permission_mode }))) ?? "").not.toContain('"allow"'); // di mode itu aturan otomatis tidak memutuskan
     expect(await h.run(h.bash("npm test"))).toBeUndefined();
   });
 

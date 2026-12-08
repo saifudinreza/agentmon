@@ -25,8 +25,8 @@
 // tidak boleh meloloskan aksi karena gagal. Maka jawaban selalu salah satu dari tiga:
 //   - izinkan      : HANYA bila pengguna menyetujui;
 //   - tolak + alasan: bila pengguna menolak (komentarnya dibaca Claude);
-//   - tanpa keputusan (`undefined`): untuk SEMUA yang lain (waktu habis, dibatalkan, dijeda,
-//     error, dan hal yang belum didukung). Claude Code lalu bertanya di terminal seperti biasa.
+//   - selain itu bukan persetujuan: permintaan yang DITAHAN di PreToolUse lalu tidak terjawab (waktu habis, dilepas) dijawab `ask`
+//     (#139, #142); sisanya (PermissionRequest, dijeda, error) tanpa keputusan (`undefined`), mengikuti alur izin Claude Code.
 //
 // Menahan aksi hanya terjadi bila control.canHold() benar: penahanan menyala dan daemon tidak
 // sedang dijeda (lihat control.ts).
@@ -193,7 +193,7 @@ function safeRealpath(path: string): string | undefined {
 }
 
 const ASK_IN_TERMINAL = {
-  hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "AgentMon melepas permintaan ini tanpa persetujuan. Putuskan di sini." },
+  hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "Belum ada yang menyetujui permintaan ini lewat AgentMon. Putuskan di sini." },
 };
 
 export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): HookHandler {
@@ -612,10 +612,9 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     const response = outcome.status === "partially_approved" ? await partialResponse(hold, diff, outcome, logger) : toClaudeDecision(hold.point, outcome);
     if (response === undefined && hold.point === "PreToolUse") {
       markReleased(hold);
-      // Dilepas (pause, daemon berhenti, SessionEnd) atau terima sebagian yang batal: "tanpa keputusan" akan MENJALANKAN aksinya di mode
-      // acceptEdits atau bila ada aturan allow, padahal tidak ada yang menyetujui (issue #139). `ask` memaksa prompt terminal.
-      // Waktu habis sengaja tetap tanpa keputusan: kembali ke perilaku agent tanpa AgentMon.
-      if (outcome.status !== "timed_out") return ASK_IN_TERMINAL;
+      // Waktu habis, dilepas (pause, daemon berhenti, SessionEnd), atau terima sebagian yang batal: "tanpa keputusan" akan MENJALANKAN aksinya di mode
+      // acceptEdits atau bila ada aturan allow, padahal tidak ada yang menyetujui (issue #139). `ask` memaksa prompt terminal (#142: termasuk waktu habis).
+      return ASK_IN_TERMINAL;
     }
     return response;
   };

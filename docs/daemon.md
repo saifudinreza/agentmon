@@ -117,7 +117,7 @@ Hanya `pending` yang boleh pindah, dan status akhir tidak bisa berubah lagi. `au
 **Aturan yang dijaga:**
 - **Keputusan pertama yang berlaku.** Keputusan kedua, atau yang datang terlambat, ditolak dengan `already_resolved` beserta hasil yang sebenarnya.
 - **Kedaluwarsa tidak bisa diputuskan.** Kartu yang waktunya lewat dianggap `timed_out` walau timer-nya belum sempat berjalan, dan keputusannya ditolak.
-- **Kegagalan bukan persetujuan.** Waktu habis adalah "tanpa keputusan"; pembatalan juga bukan persetujuan (di `PreToolUse` dijawab `ask`, issue #139).
+- **Kegagalan bukan persetujuan.** Waktu habis dan pembatalan bukan persetujuan: di `PreToolUse` dijawab `ask` (issue #139, #142), di `PermissionRequest` "tanpa keputusan".
 - **Batas waktu bawaan 540 detik**, sengaja lebih pendek dari batas hook di Claude Code (600 detik), supaya daemon yang memutuskan lebih dulu dan menjawab dengan benar. Ada test yang menjaga hubungan ini.
 - **Daemon berhenti dengan urutan tertentu:** batalkan semua kartu, tunggu hook yang menunggu selesai dijawab (`drain`, maksimum 3 detik), baru tutup koneksi. Tanpa langkah tunggu, koneksi terputus sebelum hook sempat menerima jawabannya.
 - Kartu yang sudah selesai diingat paling banyak 1000, supaya keputusan yang terlambat bisa dijawab "sudah selesai" dan bukan "tidak dikenal".
@@ -144,9 +144,8 @@ Penangan hook Claude Code (`adapters/claude-code-handler.ts`) menahan aksi lewat
 |---|---|
 | Disetujui | `allow` |
 | Ditolak | `deny` dengan komentar pengguna apa adanya sebagai alasan (alasan bawaan bila kosong). Claude membaca dan menanggapinya |
-| Waktu habis, dibatalkan, dijeda, error, terima sebagian | **Tanpa keputusan**: Claude Code bertanya di terminal seperti biasa. Tidak pernah `allow` dan tidak pernah `ask` |
-
-Terima sebagian (`partial`) belum bisa diterapkan karena butuh penyaringan hunk; sementara ini kembali ke alur normal.
+| Waktu habis, dilepas, atau terima sebagian batal, di `PreToolUse` | `ask`: prompt terminal muncul, juga di mode `acceptEdits` atau saat ada aturan allow |
+| Hal yang sama di `PermissionRequest`, atau error | **Tanpa keputusan**: alur izin Claude Code. Tidak pernah `allow` |
 
 **Tidak menunggu dua kali.** Bila sebuah aksi sudah menunggu di `PreToolUse` lalu waktunya habis atau dilepas, Claude Code lanjut dengan `PermissionRequest` untuk aksi yang sama. Aksi yang baru dilepas itu diingat selama 60 detik sehingga `PermissionRequest` susulannya langsung diteruskan, dan prompt terminal muncul seketika. Tanpa ini pengguna menunggu dua kali.
 
@@ -171,7 +170,7 @@ pnpm --filter @agentmon/bridge cli resume
 
 Batasnya: ini menutup jalur API lokal, bukan membuat batas antar-proses. Agent yang diizinkan menjalankan perintah apa saja sebagai kamu masih bisa menghentikan daemon dan menjalankannya lagi dengan opsi itu, memasangkan perangkat baru, mengubah `policy.json`, atau mencopot hook.
 
-`pause` untuk saat kamu duduk di depan laptop dan ingin menjawab di terminal: aksi yang sedang menunggu langsung dilepas, sehingga prompt terminal muncul saat itu juga, dan aksi berikutnya tidak ditahan sampai `resume`. Untuk perubahan berkas (`PreToolUse`) jawabannya `ask`, supaya prompt tetap muncul walau mode `acceptEdits` atau ada aturan allow (juga saat daemon berhenti, sesi berakhir, atau terima sebagian batal). Waktu habis tetap "tanpa keputusan".
+`pause` untuk saat kamu duduk di depan laptop dan ingin menjawab di terminal: aksi yang sedang menunggu langsung dilepas, sehingga prompt terminal muncul saat itu juga, dan aksi berikutnya tidak ditahan sampai `resume`. Untuk perubahan berkas (`PreToolUse`) jawabannya `ask`, supaya prompt tetap muncul walau mode `acceptEdits` atau ada aturan allow (juga saat waktu habis, daemon berhenti, sesi berakhir, atau terima sebagian batal).
 
 | Endpoint | Fungsi |
 |---|---|

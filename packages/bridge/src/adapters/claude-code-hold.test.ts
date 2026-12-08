@@ -304,10 +304,10 @@ describe("penangan menahan aksi", () => {
 });
 
 describe("kegagalan tidak pernah menjadi persetujuan", () => {
-  test("waktu habis -> tanpa keputusan (bukan allow, bukan ask)", async () => {
+  test("waktu habis -> ask di terminal, bukan allow dan bukan diam-diam jalan (#142)", async () => {
     const s = setup({ timeoutMs: 30 });
     const response = await s.handler(load("PreToolUse.Write.json"), s.context);
-    expect(response).toBeUndefined();
+    expect(response).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
     await flush();
     expect(s.events.at(-1)?.payload).toMatchObject({ status: "timed_out" });
   });
@@ -444,7 +444,7 @@ describe("tidak ada penantian ganda sebelum prompt terminal", () => {
     // Waktu tunggu 600 ms, dan batasnya 250 ms: jaraknya lebar, sehingga beban mesin yang berat tidak
     // membuat test ini gagal, tetapi menunggu satu kali lagi (600 ms) pasti terdeteksi.
     const s = setup({ timeoutMs: 600 });
-    expect(await s.handler(load("PreToolUse.Edit.json"), s.context)).toBeUndefined(); // habis
+    expect(await s.handler(load("PreToolUse.Edit.json"), s.context)).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } }); // habis
     const started = performance.now();
     // Claude Code lanjut bertanya untuk aksi yang SAMA: harus langsung diteruskan.
     expect(await s.handler(load("PermissionRequest.Edit.json"), s.context)).toBeUndefined();
