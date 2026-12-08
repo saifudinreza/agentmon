@@ -324,7 +324,7 @@ describe("API: isi keadaan dan keputusan", () => {
 
     const paused = await send(d, "POST", "/dev/api/pause", { headers: fromOwnPage(d), body: "{}" });
     expect(json(paused)).toMatchObject({ paused: true, released: 1 });
-    expect(json(await answered)).toEqual({}); // dilepas ke terminal
+    expect(json(await answered)).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } }); // dilepas ke terminal
 
     const state = json(await send(d, "GET", "/dev/api/state"));
     expect((state.status as { paused: boolean }).paused).toBe(true);
