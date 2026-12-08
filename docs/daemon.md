@@ -160,12 +160,16 @@ Penahanan **mati secara bawaan**, karena belum ada HP yang bisa menjawab (relay 
 ```bash
 AGENTMON_HOLD=1 pnpm --filter @agentmon/bridge daemon
 pnpm --filter @agentmon/bridge cli status        # apa yang sedang terjadi?
-pnpm --filter @agentmon/bridge cli approve       # setujui (id boleh dilewati bila hanya ada satu)
+pnpm --filter @agentmon/bridge cli approve       # setujui; hanya bila daemon dijalankan dengan AGENTMON_LOCAL_APPROVE=1
 pnpm --filter @agentmon/bridge cli deny jangan ubah berkas ini   # tolak dengan komentar
 pnpm --filter @agentmon/bridge cli pause         # jeda: tidak menahan, yang menunggu dilepas
 pnpm --filter @agentmon/bridge cli resume
 ```
 `approve` dan `deny` menerima awalan id (8 karakter cukup). `status` menjelaskan keadaan dengan kalimat, misalnya "AgentMon sedang menunggu keputusan dari HP untuk 1 permintaan". Isi input alat tidak pernah ditampilkan, hanya nama alat.
+
+**Menyetujui dari laptop mati secara bawaan (issue #82).** Agent berjalan sebagai pengguna yang sama dan bisa membaca `~/.agentmon/token`, jadi API lokal (`/decision` dan `/dev/api/decision`) hanya menerima **tolak**; `approve` dan terima sebagian dijawab `403`. Setujui dari HP (atau Telegram), atau `pause` lalu jawab di terminal agent. `AGENTMON_LOCAL_APPROVE=1` menyalakannya untuk pengembangan, dengan risiko di atas. Tanpa relay, tanpa Telegram, dan tanpa opsi itu, aksi **tidak ditahan** karena tidak ada yang bisa menyetujui.
+
+Batasnya: ini menutup jalur API lokal, bukan membuat batas antar-proses. Agent yang diizinkan menjalankan perintah apa saja sebagai kamu masih bisa menghentikan daemon dan menjalankannya lagi dengan opsi itu, memasangkan perangkat baru, mengubah `policy.json`, atau mencopot hook.
 
 `pause` untuk saat kamu duduk di depan laptop dan ingin menjawab di terminal: aksi yang sedang menunggu langsung dilepas, sehingga prompt terminal muncul saat itu juga, dan aksi berikutnya tidak ditahan sampai `resume`.
 
@@ -183,7 +187,7 @@ Halaman sederhana yang dilayani daemon untuk membuktikan alur inti dari awal sam
 **Hanya aktif di mode pengembangan.** Bawaannya mati, dan alamat `/dev` tidak ada sama sekali (404). Nyalakan:
 
 ```bash
-AGENTMON_HOLD=1 AGENTMON_DEV_UI=1 pnpm --filter @agentmon/bridge daemon
+AGENTMON_HOLD=1 AGENTMON_DEV_UI=1 AGENTMON_LOCAL_APPROVE=1 pnpm --filter @agentmon/bridge daemon
 pnpm --filter @agentmon/bridge cli ui     # mencetak alamat lengkap dengan kredensial
 ```
 `AGENTMON_DEV_UI=1` tidak berlaku bila `NODE_ENV=production`. Tanpa `AGENTMON_HOLD=1` halaman tetap menyala, tetapi tidak ada izin yang ditahan sehingga daftarnya kosong.

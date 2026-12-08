@@ -40,6 +40,8 @@ async function main() {
     const devUiRequested = process.env.AGENTMON_DEV_UI === "1";
     const devUi = devUiRequested && process.env.NODE_ENV !== "production";
     const timeline = createTimeline();
+    // Menyetujui izin dari laptop (perintah `approve`, halaman /dev). Bawaan MATI: agent bisa membaca token kendali (issue #82).
+    const localApprove = process.env.AGENTMON_LOCAL_APPROVE === "1";
     // Alamat dan token relay: dari lingkungan, atau dari berkas yang disimpan perintah `register`. Berkas yang rusak hanya
     // mematikan relay (dengan penjelasan); daemon tetap jalan, karena relay tidak boleh menjadi alasan agent berhenti bekerja.
     let relayConfig: ResolvedRelayConfig | undefined;
@@ -111,14 +113,15 @@ async function main() {
       policyStatus: () => policy.status(),
       onStop: () => requestShutdown?.(),
       devUi,
+      localApprove,
       timeline,
       // Menahan aksi sampai ada keputusan. Bawaan MATI, karena belum ada HP yang bisa menjawab
       // (relay dibuat di tahap 2): bila menyala, setiap aksi tertahan 9 menit sebelum prompt
-      // terminal muncul. Nyalakan dengan AGENTMON_HOLD=1, dan jawab lewat perintah `approve`
-      // dan `deny`. Perintah `pause` melepas semuanya.
+      // terminal muncul. Nyalakan dengan AGENTMON_HOLD=1, dan jawab dari HP
+      // (menyetujui lewat perintah `approve` butuh AGENTMON_LOCAL_APPROVE=1). Perintah `pause` melepas semuanya.
       holdEnabled,
-      // Dengan relay terpasang, aksi hanya ditahan bila ada HP yang bisa menjawab; tanpa relay, jawaban lewat CLI atau halaman lokal.
-      canAnswer: () => (relayConfig ? (relay?.canReachPhone() ?? false) || telegram.reachable() : true),
+      // Dengan relay terpasang, aksi hanya ditahan bila ada HP yang bisa menjawab; tanpa relay, hanya bila menyetujui dari laptop dinyalakan atau Telegram siap.
+      canAnswer: () => (relayConfig ? (relay?.canReachPhone() ?? false) || telegram.reachable() : localApprove || telegram.reachable()),
       // Dilaporkan oleh perintah `status`: tersambung atau tidaknya relay dan ada HP online atau tidak.
       relayStatus: () => ({
         configured: Boolean(relayConfig) && !relayFailed,
@@ -201,7 +204,9 @@ async function main() {
     console.log(`Data dan log: ${daemon.home}`);
     console.log(
       holdEnabled
-        ? "Menahan aksi: AKTIF (jawab dengan `approve` atau `deny`, atau `pause` untuk menjawab di terminal)"
+        ? localApprove
+          ? "Menahan aksi: AKTIF. PERINGATAN: menyetujui dari laptop MENYALA (AGENTMON_LOCAL_APPROVE=1), jadi agent yang membaca token bisa menyetujui permintaannya sendiri."
+          : "Menahan aksi: AKTIF (setujui dari HP; di laptop hanya `deny`, atau `pause` untuk menjawab di terminal)"
         : "Menahan aksi: mati (nyalakan dengan AGENTMON_HOLD=1)",
     );
     if (devUiRequested && !devUi) {

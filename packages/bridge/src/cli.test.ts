@@ -19,8 +19,8 @@ afterEach(async () => {
 
 const NEW = { sessionId: "s1", toolName: "Write", toolInput: { file_path: "a.txt" } };
 
-async function startDaemonForCli() {
-  daemon = await startDaemon({ home, port: 0, holdEnabled: true });
+async function startDaemonForCli(localApprove = true) {
+  daemon = await startDaemon({ home, port: 0, holdEnabled: true, localApprove });
   return daemon;
 }
 
@@ -78,6 +78,16 @@ describe("approve dan deny", () => {
     expect(result).toMatchObject({ code: 0 });
     expect(result.out).toContain("Disetujui: Write");
     expect(await ticket.outcome).toEqual({ status: "approved" });
+  });
+
+  test("bawaan: approve gagal dengan penjelasan dan izin tetap menunggu (issue #82)", async () => {
+    const d = await startDaemonForCli(false);
+    const ticket = d.approvals.request(NEW);
+    const result = await cli(["approve"], d.port);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("setujui dari HP");
+    expect(d.approvals.get(ticket.approvalId)?.status).toBe("pending");
+    d.approvals.cancelAll();
   });
 
   test("deny dengan awalan id dan komentar yang terdiri dari beberapa kata", async () => {

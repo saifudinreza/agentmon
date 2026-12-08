@@ -58,6 +58,8 @@ export type DaemonOptions = {
   approvalTimeoutMs?: number;
   // Halaman web lokal (alat pengembangan) di /dev. Bawaan mati.
   devUi?: boolean;
+  /** Boleh menyetujui izin lewat API lokal (perintah `approve`, halaman /dev)? Bawaan tidak (issue #82). */
+  localApprove?: boolean;
   // Timeline yang ditampilkan halaman itu. Bila tidak diisi, daemon membuat sendiri. Pemanggil yang
   // mengisinya sendiri (main.ts) bertanggung jawab mencatat event ke dalamnya.
   timeline?: Timeline;
@@ -140,6 +142,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<RunningD
     control,
     timeline,
     devUi: options.devUi ?? false,
+    localApprove: options.localApprove ?? false,
     onHook: options.onHook,
     ...(options.onStop ? { onStop: options.onStop } : {}),
     maxBodyBytes: options.maxBodyBytes,

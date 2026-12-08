@@ -98,11 +98,12 @@ describe("endpoint kontrol", () => {
     rmSync(home, { recursive: true, force: true });
   });
 
-  async function start(holdEnabled = true) {
+  async function start(holdEnabled = true, localApprove = true) {
     daemon = await startDaemon({
       home,
       port: 0,
       holdEnabled,
+      localApprove,
       onHook: createClaudeCodeHandler({ emit: () => undefined }),
     });
     return daemon;
@@ -189,6 +190,24 @@ describe("endpoint kontrol", () => {
     expect(decided).toMatchObject({ status: 200, body: { ok: true, status: "approved" } });
 
     expect((await hook).body).toEqual({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } });
+  });
+
+  test("bawaan: /decision tidak bisa menyetujui (issue #82), tetapi tetap bisa menolak", async () => {
+    const d = await start(true, false);
+    const ticket = d.approvals.request({ sessionId: "s1", toolName: "Write", toolInput: { file_path: "a.txt" } });
+    const post = (body: Record<string, unknown>) => send(d, "POST", "/decision", { body: JSON.stringify({ approvalId: ticket.approvalId, ...body }) });
+
+    expect((await post({ decision: "approve" })).status).toBe(403);
+    expect((await post({ decision: "partial", hunks: [{ hunkId: "h1", decision: "approve" }, { hunkId: "h2", decision: "reject" }] })).status).toBe(403);
+    // Daftar putih: jenis keputusan yang tidak dikenal juga tertahan (bukan lolos ke pemeriksa bentuk).
+    expect((await post({ decision: "approve_always" })).status).toBe(403);
+    expect((await post({ decision: "Approve" })).status).toBe(403);
+    // Badan tanpa keputusan tetap dijawab sebagai bentuk salah.
+    expect((await post({})).status).toBe(400);
+    expect(d.approvals.listPending()).toHaveLength(1);
+
+    expect((await post({ decision: "deny" })).status).toBe(200);
+    expect(d.approvals.listPending()).toHaveLength(0);
   });
 
   test("penolakan dengan komentar lewat /decision sampai ke jawaban hook", async () => {
