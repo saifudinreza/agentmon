@@ -48,8 +48,8 @@
 /* Panel manga bersudut tegas; tombol dan kolom isian sedikit membulat agar tetap enak disentuh. */
 @theme {
   --radius-lg: 0.375rem;
-  --radius-xl: 0.75rem;
-  --radius-2xl: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
 }
 
 /* Tema utama: KERTAS manga (#145). Tinta hampir hitam di atas kertas, garis tinta penuh, kuning hanya untuk yang
@@ -64,7 +64,8 @@
   --c-muted: #4a4a52;
   --c-line: #16161a;
   --c-accent: #16161a;
-  --c-accent-soft: #ecebe6;
+  /* Pilihan aktif (chip alasan, langkah panduan) diberi latar kuning muda supaya beda dari yang tidak dipilih. */
+  --c-accent-soft: #fff3a8;
   --c-signal: #ffd400;
   --c-signal-soft: #fff3a8;
   --c-warn-bg: #fff3a8;
@@ -126,13 +127,16 @@ h3 {
   letter-spacing: -0.01em;
 }
 
-/* Judul layar dan panel memakai huruf manga. h3 tetap huruf biasa (label kecil, isi panjang). */
-h1,
-h2 {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-synthesis: none;
-  letter-spacing: 0;
+/* Judul layar dan panel memakai huruf manga. h3 tetap huruf biasa (label kecil, isi panjang).
+   Di lapisan base, supaya kelas seperti font-mono pada judul tetap berlaku. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-synthesis: none;
+    letter-spacing: 0;
+  }
 }
 
 button {
@@ -291,5 +295,5 @@ html:has(.decision-bar) {
 
 /* Menu bawah tetap di tempat: isi halaman diberi ruang supaya baris terakhir tidak tertutup. */
 html:has(.tab-bar) {
-  scroll-padding-bottom: 6rem;
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
 }

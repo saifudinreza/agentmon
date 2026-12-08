@@ -200,7 +200,7 @@ function PolicyBody({ entry, machineId, focusHeading }: { entry: RelayEntry; mac
                             <div className="mt-2 flex flex-col gap-2">
                               <p className="text-sm">{t("policy.add.confirm", { command: safe(s.command, 80) })}</p>
                               <div className="flex gap-2">
-                                <button type="button" disabled={busy} onClick={() => void confirm(pending)} className="min-h-11 flex-1 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-60">
+                                <button type="button" disabled={busy} onClick={() => void confirm(pending)} className="min-h-11 flex-1 rounded-lg bg-accent px-4 text-sm font-semibold text-bg disabled:opacity-60">
                                   {busy ? t("policy.working") : t("policy.add.yes")}
                                 </button>
                                 <button type="button" disabled={busy} onClick={() => setPending(undefined)} className="min-h-11 rounded-lg border border-line px-4 text-sm">
@@ -243,7 +243,7 @@ function PolicyBody({ entry, machineId, focusHeading }: { entry: RelayEntry; mac
                           <div className="mt-2 flex flex-col gap-2">
                             <p className="text-sm">{t("policy.remove.confirm", { id: safe(rule.id, 64) })}</p>
                             <div className="flex gap-2">
-                              <button type="button" disabled={busy} onClick={() => void confirm(pending)} className="min-h-11 flex-1 rounded-lg bg-danger px-4 text-sm font-semibold text-on-accent disabled:opacity-60">
+                              <button type="button" disabled={busy} onClick={() => void confirm(pending)} className="min-h-11 flex-1 rounded-lg bg-danger px-4 text-sm font-semibold text-bg disabled:opacity-60">
                                 {busy ? t("policy.working") : t("policy.remove.yes")}
                               </button>
                               <button type="button" disabled={busy} onClick={() => setPending(undefined)} className="min-h-11 rounded-lg border border-line px-4 text-sm">

@@ -34,7 +34,7 @@ export function errorKey(error: unknown): MessageKey {
 
 const STATE_STYLE: Record<StepState, string> = {
   done: "text-ok",
-  current: "text-accent font-semibold",
+  current: "rounded-md bg-accent-soft px-1.5 text-fg font-bold",
   todo: "text-muted",
   locked: "text-muted",
 };

@@ -162,7 +162,7 @@ export function HunkReview({
 
       {reviewing && hunk ? (
         <>
-          <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={index} aria-label={t("hunk.progress", { n: index + 1, total })} className="h-1.5 overflow-hidden rounded bg-line">
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={index} aria-label={t("hunk.progress", { n: index + 1, total })} className="h-1.5 overflow-hidden rounded bg-raised">
             <div className="h-full bg-accent" style={{ width: `${(index / total) * 100}%` }} />
           </div>
           <p className="text-sm text-muted">

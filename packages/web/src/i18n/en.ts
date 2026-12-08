@@ -25,6 +25,8 @@ export const en: Record<MessageKey, string> = {
   "tab.pending": "{count} waiting",
   "tabs.noMachines": "No laptop paired yet. Pair one from Settings or follow the guide on Home.",
   "home.sessions.all": "See all sessions ({count})",
+  "tabs.approvals.loading": "Loading approvals from your laptop.",
+  "tabs.approvals.offline": "Not connected to the relay. Waiting approvals appear here once it reconnects.",
 
   "home.machines.title": "Paired laptops",
   "home.machine.via": "via {host}",

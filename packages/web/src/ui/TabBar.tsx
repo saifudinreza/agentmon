@@ -1,11 +1,13 @@
 // Menu bawah seperti aplikasi native (#145): empat tab utama, selalu di jangkauan jempol.
 // Hanya tampil di layar utama tiap tab. Layar detail (keputusan izin, timeline, rollback, dan seterusnya) punya tombol
 // kembali sendiri, dan layar keputusan memakai bagian bawah untuk tombol Setujui dan Tolak.
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { PendingApproval } from "@agentmon/shared";
+import { useCallback, useSyncExternalStore, type ReactNode } from "react";
 import { isExpired } from "../approvals/model";
+import { useNow } from "../approvals/useNow";
 import { useI18n } from "../i18n/react";
 import type { MessageKey } from "../i18n/id";
-import { useRelayEntries } from "../relay/RelayProvider";
+import { useRelayEntries, type RelayEntry } from "../relay/RelayProvider";
 import { Link } from "./Link";
 
 export const TAB_PATHS = ["/", "/izin", "/riwayat", "/pengaturan"] as const;
@@ -15,19 +17,29 @@ export function isTabPath(path: string): path is TabPath {
   return (TAB_PATHS as readonly string[]).includes(path);
 }
 
-/** Jumlah izin yang masih bisa diputuskan, dari semua relay. Dihitung ulang saat salah satu relay berubah. */
+/** Jumlah izin yang masih bisa diputuskan, dari semua relay. Ikut berkurang saat izin kedaluwarsa (useNow berdetak). */
 export function usePendingCount(): number {
   const entries = useRelayEntries();
-  return useSyncExternalStore(
-    (notify) => {
+  const now = useNow(10_000);
+  const subscribe = useCallback(
+    (notify: () => void) => {
       const unsubscribers = entries.map((e) => e.store.subscribe(notify));
       return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
     },
-    () => {
-      const now = Date.now();
-      return entries.reduce((sum, e) => sum + e.store.getState().approvals.filter((a) => !isExpired(a, now)).length, 0);
-    },
+    [entries],
   );
+  // Snapshot = daftar izin dari tiap store (referensi stabil selama store tidak berubah); hitungan dengan waktu sekarang di luar.
+  const lists = useSyncExternalStore(subscribe, () => approvalsOf(entries));
+  return lists.reduce((sum, list) => sum + list.filter((a) => !isExpired(a, now)).length, 0);
+}
+
+// Referensi array yang sama selama tidak ada store yang berubah, supaya useSyncExternalStore tidak menggambar ulang terus.
+let lastLists: ReadonlyArray<readonly PendingApproval[]> = [];
+function approvalsOf(entries: RelayEntry[]): ReadonlyArray<readonly PendingApproval[]> {
+  const next = entries.map((e) => e.store.getState().approvals);
+  if (next.length === lastLists.length && next.every((list, i) => list === lastLists[i])) return lastLists;
+  lastLists = next;
+  return next;
 }
 
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" } as const;

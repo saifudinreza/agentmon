@@ -111,7 +111,7 @@ function RelayDevices({ entry }: { entry: RelayEntry }) {
                       type="button"
                       disabled={busy !== undefined}
                       onClick={() => void revoke(device)}
-                      className="min-h-12 rounded-lg bg-danger px-4 font-semibold text-on-accent disabled:opacity-40"
+                      className="min-h-12 rounded-lg bg-danger px-4 font-semibold text-bg disabled:opacity-40"
                     >
                       {busy === device.id ? t("devices.revoking") : t("devices.revoke.confirm")}
                     </button>

@@ -219,7 +219,7 @@ function Preview({
             <button type="button" disabled={busy} onClick={onCancel} className="min-h-12 rounded-lg border border-line px-4 font-semibold disabled:opacity-40">
               {t("devices.cancel")}
             </button>
-            <button type="button" disabled={busy || result.agentRunning} onClick={onConfirm} className="min-h-12 rounded-lg bg-danger px-4 font-semibold text-on-accent disabled:opacity-40">
+            <button type="button" disabled={busy || result.agentRunning} onClick={onConfirm} className="min-h-12 rounded-lg bg-danger px-4 font-semibold text-bg disabled:opacity-40">
               {busy ? t("rollback.applying") : t("rollback.confirm.yes")}
             </button>
           </div>

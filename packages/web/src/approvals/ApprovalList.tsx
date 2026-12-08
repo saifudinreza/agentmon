@@ -51,7 +51,7 @@ export function ApprovalList({ entry }: { entry: RelayEntry }) {
   return (
     // Panel kuning dengan garis fokus manga: satu-satunya tempat yang "berteriak", karena di sinilah keputusanmu ditunggu.
     // Teks di atas kuning selalu tinta (#16161a), di tema terang maupun gelap, supaya kontrasnya tetap tinggi.
-    <section aria-label={t("approval.queue.title")} className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-line bg-signal p-3 text-[#16161a]">
+    <section aria-label={t("approval.queue.title")} className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-line bg-signal p-3 text-[#16161a] [--c-accent:#16161a]">
       <span aria-hidden="true" className="speed pointer-events-none absolute inset-0 opacity-70 [--c-fg:#16161a]" />
       <h2 className="relative flex items-center gap-2 px-1 text-base">
         <span aria-hidden="true" className="relative flex size-2.5">
