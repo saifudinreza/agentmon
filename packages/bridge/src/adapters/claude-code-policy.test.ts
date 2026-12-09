@@ -230,12 +230,12 @@ describe("jeda, penahanan mati, dan mode izin agent", () => {
     expect(h.auto()).toEqual([]);
   });
 
-  test.each(["bypassPermissions", "plan", "auto", "dontAsk", "mode-baru-yang-belum-dikenal"])("mode izin %s: tidak ada keputusan otomatis (PRD §18)", async (permission_mode) => {
+  test.each(["bypassPermissions", "plan", "mode-baru-yang-belum-dikenal"])("mode izin %s: tidak ada keputusan otomatis (PRD §18)", async (permission_mode) => {
     const h = harness({ rules: [bashAllow("status", "git status"), bashDeny("larang", undefined, "rm *")] });
     expect(await h.run(h.bash("git status", { permission_mode }))).toBeUndefined();
     const rm = JSON.stringify(await h.run(h.bash("rm x", { permission_mode }))) ?? "";
-    // Di mode "jangan tanya saya" hanya dipantau; di mode lain perintah yang bukan hanya-baca ditahan (#144) dan, tanpa jawaban, ditanyakan di terminal.
-    if (["bypassPermissions", "auto", "dontAsk"].includes(permission_mode)) expect(rm).toBe("");
+    // bypassPermissions hanya dipantau; di mode lain perintah yang bukan hanya-baca ditahan (#144) dan, tanpa jawaban, ditanyakan di terminal.
+    if (permission_mode === "bypassPermissions") expect(rm).toBe("");
     else expect(rm).toContain('"ask"');
     expect(rm).not.toContain('"allow"');
     expect(h.auto()).toEqual([]);
@@ -773,5 +773,83 @@ describe("perintah shell di mode yang jarang bertanya (#144)", () => {
     expect(h.approvals.listPending()).toEqual([]);
     // Claude Code lalu mengirim PermissionRequest untuk aksi yang sama: tidak ditahan lagi.
     expect(await handler(h.bash("rm x", { permission_mode: "acceptEdits", hook_event_name: "PermissionRequest" }), context)).toBeUndefined();
+  });
+});
+
+describe("mode auto dan dontAsk: Claude Code yang memutuskan, aturan pengguna tetap berlaku (#150)", () => {
+  const decisionOf = (response: unknown) => (response as { hookSpecificOutput?: { permissionDecision?: string } } | undefined)?.hookSpecificOutput?.permissionDecision;
+  const modes = ["auto", "dontAsk"];
+
+  test.each(modes)("%s: aturan tolak shell dijawab deny langsung, tanpa menahan", async (permission_mode) => {
+    const h = harness({ rules: [bashDeny("larang", undefined, "rm *")] });
+    expect(decisionOf(await h.run(h.bash("rm -rf src", { permission_mode })))).toBe("deny");
+    expect(h.requested()).toBe(0);
+    expect(h.auto()[0]).toMatchObject({ status: "auto_denied", policy: { action: "deny", ruleId: "larang" } });
+  });
+
+  test.each(modes)("%s: aturan tolak alat berkas dijawab deny langsung", async (permission_mode) => {
+    const h = harness({ rules: [{ id: "jangan-src", action: "deny", tool: "Write", paths: ["src/**"] } as Rule] });
+    expect(decisionOf(await h.run(h.write("src/a.ts", { permission_mode })))).toBe("deny");
+    expect(h.requested()).toBe(0);
+  });
+
+  test.each(modes)("%s: aturan 'tanya' pengguna tetap naik ke HP", async (permission_mode) => {
+    const h = harness({ rules: [{ id: "tanya-rm", action: "ask", tool: "Bash", commands: ["rm *"] } as Rule], timeoutMs: 5000 });
+    const pending = h.run(h.bash("rm x", { permission_mode }));
+    await vi.waitFor(() => expect(h.approvals.listPending()).toHaveLength(1));
+    h.approvals.decide({ approvalId: h.approvals.listPending()[0]!.approvalId, decision: "approve" });
+    expect(decisionOf(await pending)).toBe("allow");
+  });
+
+  test.each(modes)("%s: aturan izinkan tidak pernah dijawab allow, dan npm test yang diizinkan tidak menandai sesi", async (permission_mode) => {
+    const h = harness({ rules: [bashAllow("tes", "npm test")] });
+    expect(await h.run(h.bash("npm test", { permission_mode }))).toBeUndefined();
+    expect(h.auto()).toEqual([]);
+    expect(h.sessionFlags.isMutated("s1")).toBe(false);
+    // Pindah ke mode default: npm test tetap diizinkan otomatis.
+    expect(isAllow(await h.run(h.bash("npm test")))).toBe(true);
+  });
+
+  test.each(["Write", "MultiEdit", "NotebookEdit", "PowerShell", "Monitor"])("auto: alat %s tidak ditahan", async (tool_name) => {
+    const h = harness();
+    const tool_input = tool_name === "PowerShell" || tool_name === "Monitor" ? { command: "Remove-Item x" } : { file_path: join(h.project, "src", "a.ts"), content: "x" };
+    expect(await h.run(h.input({ tool_name, tool_input, permission_mode: "auto" }))).toBeUndefined();
+    expect(h.requested()).toBe(0);
+  });
+
+  test("auto: PermissionRequest ditolak dari HP -> deny; waktu habis -> tanpa keputusan (prompt terminal)", async () => {
+    const denied = harness({ timeoutMs: 5000 });
+    const pending = denied.run(denied.bash("rm x", { permission_mode: "auto", hook_event_name: "PermissionRequest" }));
+    await vi.waitFor(() => expect(denied.approvals.listPending()).toHaveLength(1));
+    denied.approvals.decide({ approvalId: denied.approvals.listPending()[0]!.approvalId, decision: "deny" });
+    expect(JSON.stringify(await pending)).toContain('"deny"');
+    const timedOut = harness({ timeoutMs: 20 });
+    expect(await timedOut.run(timedOut.bash("rm x", { permission_mode: "auto", hook_event_name: "PermissionRequest" }))).toBeUndefined();
+    expect(timedOut.requested()).toBe(1);
+  });
+
+  test("auto: PermissionRequest saat dijeda tidak ditahan", async () => {
+    const h = harness();
+    h.control.pause();
+    expect(await h.run(h.bash("rm x", { permission_mode: "auto", hook_event_name: "PermissionRequest" }))).toBeUndefined();
+    expect(h.requested()).toBe(0);
+  });
+
+  test("dontAsk: PermissionRequest tidak ditahan (persetujuan HP tidak boleh menjadi allow)", async () => {
+    const h = harness();
+    expect(await h.run(h.bash("rm x", { permission_mode: "dontAsk", hook_event_name: "PermissionRequest" }))).toBeUndefined();
+    expect(h.requested()).toBe(0);
+  });
+
+  test("bypassPermissions: aturan tolak tidak dipakai (hanya dipantau, PRD §18)", async () => {
+    const h = harness({ rules: [bashDeny("larang", undefined, "rm *")] });
+    expect(await h.run(h.bash("rm x", { permission_mode: "bypassPermissions" }))).toBeUndefined();
+    expect(h.auto()).toEqual([]);
+  });
+
+  test("mode beda huruf ('Auto') diperlakukan sebagai mode tak dikenal: ditahan, bukan dilepas", async () => {
+    const h = harness();
+    expect(decisionOf(await h.run(h.bash("rm x", { permission_mode: "Auto" })))).toBe("ask");
+    expect(h.requested()).toBe(1);
   });
 });
