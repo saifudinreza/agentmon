@@ -377,18 +377,29 @@ export type HoldCandidate = {
 };
 
 /**
+ * Mode izin yang berarti "jangan tanya saya": AgentMon TIDAK MENAHAN aksi di PreToolUse (timeline dan checkpoint tetap jalan).
+ * Pengguna yang menyalakan mode ini di terminal sudah memilih Claude Code yang memutuskan; menahan setiap aksi untuk HP
+ * justru membatalkan pilihan itu.
+ * - `bypassPermissions`: keputusan PRD §18. Claude Code tidak pernah bertanya, jadi tidak ada yang ditahan sama sekali.
+ * - `auto`: Claude Code memutuskan sendiri lewat pemeriksa keamanannya. Bila ia MEMUTUSKAN bertanya ke pengguna, hook
+ *   PermissionRequest muncul, dan itu tetap diteruskan ke HP seperti di mode `default`.
+ * - `dontAsk`: Claude Code menolak sendiri yang tidak diizinkan aturan, tanpa bertanya.
+ */
+export const MONITOR_ONLY_MODES: ReadonlySet<string> = new Set(["bypassPermissions", "auto", "dontAsk"]);
+
+/**
  * Apakah input hook ini aksi yang harus ditahan? Mengembalikan undefined bila tidak.
  *
  * - PreToolUse: alat pengubah berkas (FILE_MUTATING_TOOLS), dan perintah shell bukan hanya-baca di mode selain `default`.
- * - PermissionRequest: semua alat, karena Claude sedang akan bertanya kepada pengguna.
- * - Mode `bypassPermissions`: tidak pernah ditahan. Pengguna sudah memilih agent berjalan
- *   tanpa izin, dan AgentMon hanya memantau (keputusan PRD §18).
+ *   Tidak di MONITOR_ONLY_MODES (`bypassPermissions`, `auto`, `dontAsk`).
+ * - PermissionRequest: semua alat, karena Claude sedang akan bertanya kepada pengguna (juga di `auto`). Tidak di `bypassPermissions`.
  * - Data tidak lengkap atau bentuknya salah: tidak ditahan (agent berjalan normal).
  */
 export function holdCandidate(input: HookInput): HoldCandidate | undefined {
   const point = input.hook_event_name;
   if (point !== "PreToolUse" && point !== "PermissionRequest") return undefined;
   if (input.permission_mode === "bypassPermissions") return undefined;
+  if (point === "PreToolUse" && typeof input.permission_mode === "string" && MONITOR_ONLY_MODES.has(input.permission_mode)) return undefined;
 
   const sessionId = text(input.session_id);
   const toolName = text(input.tool_name);

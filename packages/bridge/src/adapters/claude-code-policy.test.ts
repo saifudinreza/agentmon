@@ -234,8 +234,9 @@ describe("jeda, penahanan mati, dan mode izin agent", () => {
     const h = harness({ rules: [bashAllow("status", "git status"), bashDeny("larang", undefined, "rm *")] });
     expect(await h.run(h.bash("git status", { permission_mode }))).toBeUndefined();
     const rm = JSON.stringify(await h.run(h.bash("rm x", { permission_mode }))) ?? "";
-    // Selain bypass, perintah yang bukan hanya-baca ditahan (#144) dan, tanpa jawaban, ditanyakan di terminal.
-    expect(rm).toContain(permission_mode === "bypassPermissions" ? "" : '"ask"');
+    // Di mode "jangan tanya saya" hanya dipantau; di mode lain perintah yang bukan hanya-baca ditahan (#144) dan, tanpa jawaban, ditanyakan di terminal.
+    if (["bypassPermissions", "auto", "dontAsk"].includes(permission_mode)) expect(rm).toBe("");
+    else expect(rm).toContain('"ask"');
     expect(rm).not.toContain('"allow"');
     expect(h.auto()).toEqual([]);
   });
@@ -679,7 +680,7 @@ describe("pengukuran: jumlah permintaan ke HP sebelum dan sesudah policy", () =>
 describe("perintah shell di mode yang jarang bertanya (#144)", () => {
   const decisionOf = (response: unknown) => (response as { hookSpecificOutput?: { permissionDecision?: string } } | undefined)?.hookSpecificOutput?.permissionDecision;
 
-  test.each(["acceptEdits", "auto", "plan", "dontAsk", "mode-baru-yang-belum-dikenal"])("%s: menulis lewat shell ditahan dengan checkpoint, git status tidak", async (permission_mode) => {
+  test.each(["acceptEdits", "plan", "mode-baru-yang-belum-dikenal"])("%s: menulis lewat shell ditahan dengan checkpoint, git status tidak", async (permission_mode) => {
     const checkpoint = vi.fn(okCheckpoint);
     const h = harness({ checkpoint });
     expect(await h.run(h.bash("git status", { permission_mode }))).toBeUndefined();
@@ -712,6 +713,30 @@ describe("perintah shell di mode yang jarang bertanya (#144)", () => {
     expect(h.requested()).toBe(0);
   });
 
+  test.each(["auto", "dontAsk"])("mode %s (pengguna memilih 'jangan tanya'): PreToolUse tidak ditahan, checkpoint tetap dibuat", async (permission_mode) => {
+    const checkpoint = vi.fn(okCheckpoint);
+    const h = harness({ checkpoint });
+    expect(await h.run(h.bash("echo x >> berkas", { permission_mode }))).toBeUndefined();
+    expect(await h.run(h.edit("src/a.ts", { permission_mode }))).toBeUndefined();
+    expect(h.requested()).toBe(0);
+    expect(checkpoint).toHaveBeenCalledTimes(2);
+  });
+
+  test("mode auto: bila Claude Code tetap meminta izin manual (PermissionRequest), permintaannya dikirim ke HP", async () => {
+    const h = harness({ timeoutMs: 5000 });
+    const pending = h.run(h.bash("rm x", { permission_mode: "auto", hook_event_name: "PermissionRequest" }));
+    await vi.waitFor(() => expect(h.approvals.listPending()).toHaveLength(1));
+    h.approvals.decide({ approvalId: h.approvals.listPending()[0]!.approvalId, decision: "approve" });
+    expect(JSON.stringify(await pending)).toContain('"allow"');
+    expect(h.requested()).toBe(1);
+  });
+
+  test("mode bypassPermissions: PermissionRequest pun tidak ditahan", async () => {
+    const h = harness();
+    expect(await h.run(h.bash("rm x", { permission_mode: "bypassPermissions", hook_event_name: "PermissionRequest" }))).toBeUndefined();
+    expect(h.requested()).toBe(0);
+  });
+
   test("penahanan mati atau dijeda: tidak ditahan", async () => {
     const off = harness({ holdEnabled: false });
     expect(await off.run(off.bash("rm x", { permission_mode: "acceptEdits" }))).toBeUndefined();
@@ -734,9 +759,9 @@ describe("perintah shell di mode yang jarang bertanya (#144)", () => {
     expect(h.requested()).toBe(1);
   });
 
-  test("aturan tolak di mode auto: ditahan, tidak diloloskan", async () => {
+  test("aturan tolak di mode plan: ditahan, tidak diloloskan", async () => {
     const h = harness({ rules: [bashDeny("larang", undefined, "rm *")] });
-    expect(decisionOf(await h.run(h.bash("rm x", { permission_mode: "auto" })))).toBe("ask");
+    expect(decisionOf(await h.run(h.bash("rm x", { permission_mode: "plan" })))).toBe("ask");
     expect(h.requested()).toBe(1);
   });
 
