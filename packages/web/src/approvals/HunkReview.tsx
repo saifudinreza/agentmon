@@ -15,6 +15,7 @@ import { useI18n } from "../i18n/react";
 import type { MessageKey } from "../i18n/id";
 import { cleanLine } from "../timeline/describe";
 import { escapeUnsafe } from "./format";
+import { hangStyle } from "../ui/code-lines";
 
 type Hunk = Extract<FileDiff["change"], { type: "text" }>["hunks"][number];
 
@@ -44,12 +45,16 @@ const PREFIX = { context: " ", add: "+", remove: "-" } as const;
 
 function HunkLines({ hunk, label }: { hunk: Hunk; label: string }) {
   return (
-    <pre tabIndex={0} aria-label={label} className="max-h-72 overflow-y-auto rounded-xl border border-line/70 bg-bg p-2 font-mono text-[0.875rem] leading-relaxed whitespace-pre-wrap wrap-anywhere" style={{ touchAction: "pan-y" }}>
-      {hunk.lines.map((line, i) => (
-        <span key={i} className={`block ${lineClass(line.type)}`}>
-          {PREFIX[line.type]} {escapeUnsafe(line.text)}
-        </span>
-      ))}
+    <pre tabIndex={0} aria-label={label} className="code-lines max-h-72 overflow-y-auto rounded-xl border border-line/70 bg-bg p-2 font-mono text-[0.875rem] leading-relaxed whitespace-pre-wrap wrap-anywhere" style={{ touchAction: "pan-y" }}>
+      {hunk.lines.map((line, i) => {
+        const text = escapeUnsafe(line.text);
+        // Baris yang dilipat menjorok di bawah awal kodenya sendiri (melewati tanda "+ "/"- "), bukan kembali ke tepi.
+        return (
+          <span key={i} className={`code-line code-hang pr-1 [--hang-pad:0.25rem] ${lineClass(line.type)}`} style={hangStyle(`${PREFIX[line.type]} ${text}`, 2)}>
+            {PREFIX[line.type]} {text}
+          </span>
+        );
+      })}
     </pre>
   );
 }

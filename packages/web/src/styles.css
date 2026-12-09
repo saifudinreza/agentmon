@@ -297,3 +297,50 @@ html:has(.decision-bar) {
 html:has(.tab-bar) {
   scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
 }
+
+/* ===== Kotak kode (CodeBlock, penampil diff) ===== */
+
+/* Di lapisan components: kelas utilitas Tailwind pada elemen yang sama (pr-*, pl-*) tetap menang. */
+@layer components {
+  /* Indentasi gantung: bila satu baris kode dibungkus, potongan lanjutannya menjorok sedikit lebih dalam dari awal teks
+     baris itu (lebar `--hang` dihitung di ui/code-lines.ts). Jadi mata langsung tahu "ini masih baris yang sama",
+     bukan baris baru. Baris pertama tetap mulai di tepi, indentasi aslinya tidak berubah. */
+  .code-hang {
+    padding-left: calc(var(--hang, 0px) + var(--hang-pad, 0px));
+    text-indent: calc(-1 * var(--hang, 0px));
+  }
+
+  .code-lines {
+    tab-size: 2;
+    counter-reset: code-line;
+  }
+
+  .code-line {
+    display: block;
+    position: relative;
+  }
+
+  /* Nomor baris digambar CSS, jadi tidak ikut tersalin dan tidak dibacakan.
+     Kolomnya setinggi baris (termasuk potongan lanjutannya), sehingga baris yang dibungkus terlihat sebagai satu kesatuan. */
+  .code-lines[data-numbered] .code-line::before {
+    counter-increment: code-line;
+    content: counter(code-line);
+    /* Teks alternatif kosong: pembaca layar tidak mencampur nomor baris ke dalam perintah yang dibacakan. */
+    content: counter(code-line) / "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: var(--gutter);
+    margin-right: 0.625rem;
+    padding-right: 0.5ch;
+    border-right: 1px solid color-mix(in srgb, var(--c-line) 22%, transparent);
+    text-align: right;
+    text-indent: 0;
+    color: var(--c-muted);
+    opacity: 0.75;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}

@@ -14,6 +14,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { escapeUnsafe } from "../approvals/format";
 import { useI18n } from "../i18n/react";
 import { cleanLine } from "../timeline/describe";
+import { hangStyle } from "../ui/code-lines";
 import { languageOf, type Language } from "./language";
 import type { TokenKind, tokenizeLine } from "./highlight";
 
@@ -39,6 +40,7 @@ const Line = memo(function Line({
   newLine,
   text,
   wrap,
+  numberWidth,
   language,
   highlighter,
 }: {
@@ -47,6 +49,8 @@ const Line = memo(function Line({
   newLine: number | undefined;
   text: string;
   wrap: boolean;
+  /** Lebar kolom nomor baris dalam karakter (mengikuti nomor terbesar di hunk). */
+  numberWidth: number;
   language: Language;
   highlighter: Highlighter | undefined;
 }) {
@@ -54,18 +58,20 @@ const Line = memo(function Line({
   const shown = useMemo(() => escapeUnsafe(text), [text]);
   const tokens = useMemo(() => (highlighter ? highlighter.tokenizeLine(shown, language) : undefined), [highlighter, shown, language]);
   return (
-    <div className={`flex font-mono text-[13px] leading-5 ${ROW_CLASS[type]}`}>
-      <span aria-hidden="true" className="w-9 shrink-0 select-none pr-1 text-right text-xs tabular-nums text-muted">
+    <div className={`flex font-mono text-[13px] leading-5 [tab-size:2] ${ROW_CLASS[type]}`}>
+      {/* Nomor baris lama dan baru: selebar angkanya saja, supaya kode mendapat ruang sebanyak mungkin di HP. */}
+      <span aria-hidden="true" style={{ width: `${numberWidth + 1}ch` }} className="shrink-0 select-none pr-[0.5ch] text-right text-[11px] tabular-nums text-muted">
         {oldLine ?? ""}
       </span>
-      <span aria-hidden="true" className="w-9 shrink-0 select-none pr-1 text-right text-xs tabular-nums text-muted">
+      <span aria-hidden="true" style={{ width: `${numberWidth + 1}ch` }} className="shrink-0 select-none pr-[0.5ch] text-right text-[11px] tabular-nums text-muted">
         {newLine ?? ""}
       </span>
-      <span aria-hidden="true" className={`w-4 shrink-0 select-none text-center ${type === "add" ? "text-ok" : type === "remove" ? "text-danger" : ""}`}>
+      <span aria-hidden="true" className={`w-4 shrink-0 select-none text-center font-bold ${type === "add" ? "text-ok" : type === "remove" ? "text-danger" : ""}`}>
         {SIGN[type]}
       </span>
       {type !== "context" && <span className="sr-only">{type === "add" ? t("diffv.line.added") : t("diffv.line.removed")}</span>}
-      <span className={wrap ? "min-w-0 whitespace-pre-wrap break-all" : "whitespace-pre"}>
+      {/* Saat dilipat: pisahkan di spasi bila bisa (bukan di tengah kata), dan potongan lanjutan menjorok (indentasi gantung). */}
+      <span className={wrap ? "code-hang min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere pr-2" : "whitespace-pre pr-2"} style={wrap ? hangStyle(shown) : undefined}>
         {tokens ? tokens.map((tok, i) => (tok.kind === "plain" ? tok.text : <span key={i} className={KIND_CLASS[tok.kind]}>{tok.text}</span>)) : shown}
       </span>
     </div>
@@ -93,13 +99,14 @@ export const Hunk = memo(function Hunk({
 }) {
   const { t } = useI18n();
   const lines = lineLimit >= hunk.lines.length ? hunk.lines : hunk.lines.slice(0, Math.max(0, lineLimit));
+  const numberWidth = String(Math.max(hunk.oldStart + hunk.oldLines - 1, hunk.newStart + hunk.newLines - 1, 1)).length;
   return (
     <section id={`hunk-${hunk.id}`} aria-label={t("diffv.hunk.of", { n: index + 1, total })} className="rounded-lg border border-line [contain-intrinsic-size:auto_200px] [content-visibility:auto]">
       <h4 className="bg-bg px-2 py-1 font-mono text-xs text-muted">{`@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`}</h4>
       <div className={wrap ? "" : "overflow-x-auto"}>
         <div className={wrap ? "" : "w-max min-w-full"}>
           {lines.map((line, i) => (
-            <Line key={i} type={line.type} oldLine={line.oldLine} newLine={line.newLine} text={line.text} wrap={wrap} language={language} highlighter={highlighter} />
+            <Line key={i} type={line.type} oldLine={line.oldLine} newLine={line.newLine} text={line.text} wrap={wrap} numberWidth={numberWidth} language={language} highlighter={highlighter} />
           ))}
           {lines.length < hunk.lines.length && <p className="bg-warn-bg px-2 py-1 text-xs font-semibold text-warn-fg">{t("diffv.hunk.cut", { count: hunk.lines.length - lines.length })}</p>}
         </div>

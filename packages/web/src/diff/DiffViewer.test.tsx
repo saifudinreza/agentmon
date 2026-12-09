@@ -89,10 +89,10 @@ describe("DiffViewer: baris panjang", () => {
   test("bawaan: baris dibungkus (yang disetujui terlihat utuh, sama seperti teks cadangan); mematikan bungkus membuat hunk bisa digulir ke samping", () => {
     const long = "x".repeat(400);
     const { container } = renderViewer([fileDiff("a.txt", [hunk("h1", [["add", long]])])]);
-    expect((screen.getByRole("checkbox", { name: "Bungkus baris panjang" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: "Lipat baris panjang" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(long).className).toContain("whitespace-pre-wrap");
     expect(container.querySelector(".overflow-x-auto")).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bungkus baris panjang" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Lipat baris panjang" }));
     const text = screen.getByText(long);
     expect(text.className).toContain("whitespace-pre");
     expect(text.className).not.toContain("whitespace-pre-wrap");
