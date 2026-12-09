@@ -4,6 +4,7 @@
   "description": "Pasang AgentMon tanpa terminal: setup, pairing HP lewat QR, dan status daemon di status bar.",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "publisher": "agentmon",
   "type": "module",
   "engines": {
