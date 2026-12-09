@@ -99,7 +99,7 @@ export const Hunk = memo(function Hunk({
 }) {
   const { t } = useI18n();
   const lines = lineLimit >= hunk.lines.length ? hunk.lines : hunk.lines.slice(0, Math.max(0, lineLimit));
-  const numberWidth = String(Math.max(hunk.oldStart + hunk.oldLines, hunk.newStart + hunk.newLines, 1)).length;
+  const numberWidth = String(Math.max(hunk.oldStart + hunk.oldLines - 1, hunk.newStart + hunk.newLines - 1, 1)).length;
   return (
     <section id={`hunk-${hunk.id}`} aria-label={t("diffv.hunk.of", { n: index + 1, total })} className="rounded-lg border border-line [contain-intrinsic-size:auto_200px] [content-visibility:auto]">
       <h4 className="bg-bg px-2 py-1 font-mono text-xs text-muted">{`@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`}</h4>

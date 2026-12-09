@@ -39,7 +39,13 @@ export function CodeBlock({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [wrap, setWrap] = useState(true);
   const [copy, setCopy] = useState<CopyState>("idle");
-  const lines = useMemo(() => text.split("\n"), [text]);
+  // Baris baru di akhir teks (hampir semua isi berkas) bukan baris tambahan: ia ikut di akhir baris terakhir, jadi tidak
+  // ada baris kosong "hantu" yang menambah hitungan dan nomor.
+  const endsWithNewline = text.endsWith("\n");
+  const lines = useMemo(() => {
+    const all = text.split("\n");
+    return endsWithNewline ? all.slice(0, -1) : all;
+  }, [text, endsWithNewline]);
   const multiline = lines.length > 1;
   const showNumbers = numbered && multiline;
   // Satu baris selalu dilipat: tidak ada indentasi yang perlu dijaga, dan menggulir ke samping hanya menyembunyikan isi.
@@ -113,7 +119,7 @@ export function CodeBlock({
           {copy === "idle" ? "" : copyText}
         </span>
       </div>
-      {/* Tiap baris diakhiri "\n" (kecuali yang terakhir), jadi isi teks kotak ini sama persis dengan `text`. */}
+      {/* Tiap baris diakhiri "\n" (yang terakhir hanya bila teksnya begitu), jadi isi teks kotak ini sama persis dengan `text`. */}
       <pre
         tabIndex={0}
         aria-label={label}
@@ -124,7 +130,7 @@ export function CodeBlock({
         {lines.map((line, i) => (
           <span key={i} className={`code-line ${wrapped ? "code-hang" : ""}`} style={wrapped ? hangStyle(line, prefixChars) : undefined}>
             {renderLine ? renderLine(i) : line}
-            {i < lines.length - 1 ? "\n" : ""}
+            {i < lines.length - 1 || endsWithNewline ? "\n" : ""}
           </span>
         ))}
       </pre>

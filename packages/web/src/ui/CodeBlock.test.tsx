@@ -47,6 +47,14 @@ describe("CodeBlock", () => {
     expect(screen.getByText("3 baris")).toBeTruthy();
   });
 
+  test("baris baru di akhir teks tidak menjadi baris kosong tambahan, dan isi teks tetap sama persis", () => {
+    renderBlock("satu\ndua\n");
+    const pre = screen.getByLabelText("Perintah");
+    expect(pre.textContent).toBe("satu\ndua\n");
+    expect(pre.querySelectorAll(".code-line").length).toBe(2);
+    expect(screen.getByText("2 baris")).toBeTruthy();
+  });
+
   test("satu baris: tanpa nomor dan tanpa sakelar lipat (selalu dilipat), Salin tetap ada", () => {
     renderBlock(`curl https://contoh.com/${"a".repeat(300)}`);
     const pre = screen.getByLabelText("Perintah");

@@ -10,8 +10,11 @@ import type { CSSProperties } from "react";
 export const TAB_CH = 2;
 /** Seberapa jauh potongan lanjutan menjorok melewati awal teks barisnya. */
 const HANG_EXTRA_CH = 2;
-/** Batas jorokan: baris yang sangat dalam indentasinya tetap menyisakan ruang baca di layar sempit. */
-const HANG_MAX_CH = 12;
+/**
+ * Batas jorokan: baris yang sangat dalam indentasinya tetap menyisakan ruang baca di layar sempit. Cukup lebar supaya
+ * potongan lanjutan hampir selalu jatuh DI KANAN awal kodenya (kalau di kiri, ia terlihat seperti baris baru).
+ */
+const HANG_MAX_CH = 24;
 
 /**
  * Jorokan potongan lanjutan untuk satu baris (dalam karakter): `skip` karakter awalan (misalnya tanda +/- diff), lalu

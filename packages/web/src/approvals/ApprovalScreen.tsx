@@ -380,7 +380,8 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
           <dl className="flex flex-col gap-3.5">
             {others.map((field) => {
               const raw = cleanLine(field.label, 40);
-              const known = FIELD_LABEL[field.label];
+              // Hanya kunci milik peta ini sendiri: nama bidang berasal dari agent ("__proto__", "constructor", ...).
+              const known = Object.hasOwn(FIELD_LABEL, field.label) ? FIELD_LABEL[field.label] : undefined;
               const name = known ? t(known) : raw;
               return (
                 <div key={field.label}>

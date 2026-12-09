@@ -50,7 +50,7 @@ function HunkLines({ hunk, label }: { hunk: Hunk; label: string }) {
         const text = escapeUnsafe(line.text);
         // Baris yang dilipat menjorok di bawah awal kodenya sendiri (melewati tanda "+ "/"- "), bukan kembali ke tepi.
         return (
-          <span key={i} className={`code-line code-hang px-1 ${lineClass(line.type)}`} style={hangStyle(`${PREFIX[line.type]} ${text}`, 2)}>
+          <span key={i} className={`code-line code-hang pr-1 [--hang-pad:0.25rem] ${lineClass(line.type)}`} style={hangStyle(`${PREFIX[line.type]} ${text}`, 2)}>
             {PREFIX[line.type]} {text}
           </span>
         );
