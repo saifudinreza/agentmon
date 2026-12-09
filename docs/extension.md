@@ -23,7 +23,7 @@ Semua logika inti dites (`src/core/core.test.ts`), tetapi **belum dijalankan di 
 
 ## Publikasi (issue 052)
 
-Alur CI: `.github/workflows/publish-extension.yml` (tag `extension-v<versi>` atau manual). Selalu membuat paket `.vsix` (diuji lokal dengan `@vscode/vsce`, isi hanya `package.json` dan `dist/extension.cjs`, sekitar 34 KB) dan mengunggahnya sebagai artefak; langkah publikasi hanya jalan bila rahasia `VSCE_PAT` / `OVSX_PAT` ada. **Alur ini belum pernah menerbitkan apa pun.**
+Alur CI: `.github/workflows/publish-extension.yml` (tag `extension-v<versi>` atau manual). Selalu membuat paket `.vsix` (diuji lokal dengan `@vscode/vsce`, isi `package.json`, `dist/extension.cjs`, `LICENSE` dan `NOTICE`, sekitar 38 KB) dan mengunggahnya sebagai artefak; langkah publikasi hanya jalan bila rahasia `VSCE_PAT` / `OVSX_PAT` ada. **Alur ini belum pernah menerbitkan apa pun.**
 
 Yang harus dilakukan pemilik repo (tidak bisa diwakilkan):
 
