@@ -10,7 +10,7 @@
 // aplikasi tidak bisa dipasang, dan kesalahan seperti itu sulit terlihat saat pengembangan.
 import type { ManifestOptions } from "vite-plugin-pwa";
 
-// Warna latar gelap yang sama dengan tema gelap aplikasi (styles.css).
+// Warna kertas, sama dengan latar logo dan tema terang aplikasi (styles.css).
 export const BACKGROUND_COLOR = "#f7f6f2";
 export const THEME_COLOR = "#f7f6f2";
 
