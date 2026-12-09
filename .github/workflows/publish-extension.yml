@@ -30,9 +30,12 @@ jobs:
         if: ${{ startsWith(github.ref, 'refs/tags/extension-v') }}
         working-directory: packages/extension
         run: test "extension-v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+      # Lisensi disalin dari akar repo saat membuat paket (tidak digandakan di repo), supaya ikut terpasang di Marketplace.
       - name: Paket .vsix
         working-directory: packages/extension
-        run: npx -y @vscode/vsce@4.1.1 package --no-dependencies --skip-license --allow-missing-repository --out agentmon.vsix
+        run: |
+          cp ../../LICENSE ../../NOTICE .
+          npx -y @vscode/vsce@4.1.1 package --no-dependencies --allow-missing-repository --out agentmon.vsix
       - uses: actions/upload-artifact@v4
         with:
           name: agentmon-vsix

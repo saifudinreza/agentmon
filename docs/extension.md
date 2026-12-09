@@ -23,13 +23,13 @@ Semua logika inti dites (`src/core/core.test.ts`), tetapi **belum dijalankan di 
 
 ## Publikasi (issue 052)
 
-Alur CI: `.github/workflows/publish-extension.yml` (tag `extension-v<versi>` atau manual). Selalu membuat paket `.vsix` (diuji lokal dengan `@vscode/vsce`, isi hanya `package.json` dan `dist/extension.cjs`, sekitar 34 KB) dan mengunggahnya sebagai artefak; langkah publikasi hanya jalan bila rahasia `VSCE_PAT` / `OVSX_PAT` ada. **Alur ini belum pernah menerbitkan apa pun.**
+Alur CI: `.github/workflows/publish-extension.yml` (tag `extension-v<versi>` atau manual). Selalu membuat paket `.vsix` (diuji lokal dengan `@vscode/vsce`, isi `package.json`, `dist/extension.cjs`, `LICENSE` dan `NOTICE`, sekitar 38 KB) dan mengunggahnya sebagai artefak; langkah publikasi hanya jalan bila rahasia `VSCE_PAT` / `OVSX_PAT` ada. **Alur ini belum pernah menerbitkan apa pun.**
 
 Yang harus dilakukan pemilik repo (tidak bisa diwakilkan):
 
 1. VS Code Marketplace: buat publisher di https://marketplace.visualstudio.com/manage (akun Microsoft/Azure DevOps), buat Personal Access Token berlingkup Marketplace (Manage), simpan sebagai rahasia repo `VSCE_PAT`. Nama `publisher` di `packages/extension/package.json` harus sama dengan nama publisher itu (sekarang placeholder `agentmon`).
 2. Open VSX: buat akun di https://open-vsx.org, masuk dengan GitHub, setujui Publisher Agreement, buat token, simpan sebagai `OVSX_PAT`, lalu buat namespace (`npx ovsx create-namespace <nama> -p <token>`).
-3. Putuskan lisensi dan tambahkan berkas `LICENSE` (belum ada; paket kini dibuat dengan `--skip-license`), isi kolom `repository`, dan tambahkan ikon.
+3. Isi kolom `repository` dan tambahkan ikon. Lisensi sudah beres: Apache-2.0, dan `LICENSE` serta `NOTICE` dari akar repo disalin ke paket saat .vsix dibuat.
 4. Terbitkan paket npm bridge (issue 047), karena extension memanggil CLI-nya.
 
 ## Hasil uji per editor
