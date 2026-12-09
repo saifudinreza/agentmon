@@ -6,7 +6,7 @@ import { CodeBlock } from "./CodeBlock";
 const renderBlock = (text: string) =>
   render(
     <I18nProvider>
-      <CodeBlock label="Perintah">{text}</CodeBlock>
+      <CodeBlock text={text} label="Perintah" />
     </I18nProvider>,
   );
 
@@ -16,10 +16,10 @@ afterEach(() => {
 });
 
 describe("CodeBlock", () => {
-  test("bawaan: baris panjang dibungkus (sakelar menyala); mematikannya membuat satu baris, menyalakannya lagi membungkus", () => {
-    renderBlock(`curl https://contoh.com/${"a".repeat(300)}`);
+  test("bawaan: baris panjang dilipat (sakelar menyala); mematikannya membuat satu baris, menyalakannya lagi melipat", () => {
+    renderBlock(`cd proyek\ncurl https://contoh.com/${"a".repeat(300)}`);
     const pre = screen.getByLabelText("Perintah");
-    const toggle = screen.getByRole("button", { name: "Bungkus Perintah" });
+    const toggle = screen.getByRole("button", { name: "Lipat baris Perintah" });
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     expect(pre.className).toContain("whitespace-pre-wrap");
     expect(pre.className).toContain("wrap-anywhere");
@@ -34,11 +34,41 @@ describe("CodeBlock", () => {
     expect(pre.className).toContain("whitespace-pre-wrap");
   });
 
+  test("isi teks kotak sama persis dengan teks aslinya (nomor baris tidak ikut), tiap baris bernomor dan menjorok sesuai indentasinya", () => {
+    const text = "if (x) {\n    jalankan();\n}";
+    renderBlock(text);
+    const pre = screen.getByLabelText("Perintah");
+    expect(pre.textContent).toBe(text);
+    expect(pre.hasAttribute("data-numbered")).toBe(true);
+    const lines = pre.querySelectorAll<HTMLElement>(".code-line");
+    expect(lines.length).toBe(3);
+    expect(lines[0]?.style.getPropertyValue("--hang")).toBe("2ch");
+    expect(lines[1]?.style.getPropertyValue("--hang")).toBe("6ch");
+    expect(screen.getByText("3 baris")).toBeTruthy();
+  });
+
+  test("satu baris: tanpa nomor dan tanpa sakelar lipat (selalu dilipat), Salin tetap ada", () => {
+    renderBlock(`curl https://contoh.com/${"a".repeat(300)}`);
+    const pre = screen.getByLabelText("Perintah");
+    expect(pre.hasAttribute("data-numbered")).toBe(false);
+    expect(pre.className).toContain("whitespace-pre-wrap");
+    expect(screen.queryByRole("button", { name: "Lipat baris Perintah" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Salin Perintah" })).toBeTruthy();
+  });
+
+  test("Salin menyalin teks utuh beserta baris barunya, tanpa nomor baris", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    renderBlock("satu\ndua");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Salin Perintah" })));
+    expect(writeText).toHaveBeenCalledWith("satu\ndua");
+  });
+
   test("dua kotak di satu layar: nama tombolnya berbeda", () => {
     render(
       <I18nProvider>
-        <CodeBlock label="Perintah">a</CodeBlock>
-        <CodeBlock label="Isi berkas">b</CodeBlock>
+        <CodeBlock text="a" label="Perintah" />
+        <CodeBlock text="b" label="Isi berkas" />
       </I18nProvider>,
     );
     expect(screen.getByRole("button", { name: "Salin Perintah" })).toBeTruthy();

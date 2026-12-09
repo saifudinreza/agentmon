@@ -15,6 +15,7 @@ import { useI18n } from "../i18n/react";
 import type { MessageKey } from "../i18n/id";
 import { findEntryForMachine, useRelayEntries, useRelayState, type RelayEntry } from "../relay/RelayProvider";
 import { CodeBlock } from "../ui/CodeBlock";
+import { splitPiecesByLine } from "../ui/code-lines";
 import { Heading } from "../ui/Heading";
 import { Link } from "../ui/Link";
 import { cleanLine } from "../timeline/describe";
@@ -163,29 +164,39 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// Teks yang harus terbaca UTUH: dibungkus (tidak melebar ke samping), bisa digulir bila sangat panjang, bisa disalin.
-function Pre({ children, label }: { children: ReactNode; label: string }) {
-  return <CodeBlock label={label}>{children}</CodeBlock>;
+// Perintah shell; bagian berbahaya disorot hanya bila risikonya sedang atau tinggi. Dihitung sekali per teks (layar
+// dirender ulang tiap detik). Sorotan dipecah per baris supaya tiap baris tetap bernomor dan dilipat rapi.
+function CommandBlock({ value, highlight, label }: { value: string; highlight: boolean; label: string }) {
+  const lines = useMemo(() => (highlight ? splitPiecesByLine(markDanger(value)) : undefined), [value, highlight]);
+  const renderLine = lines
+    ? (index: number) =>
+        lines[index]?.map((piece, i) =>
+          piece.danger ? (
+            <mark key={i} className="rounded bg-danger-soft px-0.5 font-bold text-danger underline decoration-2 underline-offset-2">
+              {piece.text}
+            </mark>
+          ) : (
+            piece.text
+          ),
+        )
+    : undefined;
+  return <CodeBlock text={value} label={label} renderLine={renderLine} />;
 }
 
-// Perintah shell; bagian berbahaya disorot hanya bila risikonya sedang atau tinggi. Dihitung sekali per teks (layar dirender ulang tiap detik).
-function CommandText({ value, highlight }: { value: string; highlight: boolean }) {
-  const pieces = useMemo(() => (highlight ? markDanger(value) : undefined), [value, highlight]);
-  if (!pieces) return <>{value}</>;
-  return (
-    <>
-      {pieces.map((piece, i) =>
-        piece.danger ? (
-          <mark key={i} className="rounded bg-danger-soft px-0.5 font-bold text-danger underline decoration-2 underline-offset-2">
-            {piece.text}
-          </mark>
-        ) : (
-          piece.text
-        ),
-      )}
-    </>
-  );
-}
+// Nama bidang yang dikenal ditampilkan dalam bahasa manusia; nama aslinya tetap terlihat kecil untuk yang butuh.
+const FIELD_LABEL: Record<string, MessageKey> = {
+  command: "approval.field.command",
+  description: "approval.field.description",
+  file_path: "approval.field.file_path",
+  path: "approval.field.path",
+  notebook_path: "approval.field.notebook_path",
+  old_string: "approval.field.old_string",
+  new_string: "approval.field.new_string",
+  content: "approval.field.content",
+  pattern: "approval.field.pattern",
+  url: "approval.field.url",
+  query: "approval.field.query",
+};
 
 // Tombol "Ya, setujui" baru aktif sesaat setelah kotak muncul: dua ketukan cepat di tempat yang sama tidak boleh sampai
 // menyetujui (layar bisa bergeser ketika kotak muncul).
@@ -208,7 +219,7 @@ function DiffBlock({ diff }: { diff: FileDiff }) {
             <p className="text-sm text-muted">{t("approval.diff.unchanged")}</p>
           ) : (
             <>
-              <Pre label={t("approval.diff")}>{view.lines.join("\n")}</Pre>
+              <CodeBlock text={view.lines.join("\n")} label={t("approval.diff")} numbered={false} prefixChars={1} />
               {view.hiddenLines > 0 && <p className="mt-1 text-xs text-muted">{t("approval.diff.hidden", { count: view.hiddenLines })}</p>}
             </>
           )
@@ -361,22 +372,28 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
       )}
       {shell && (
         <Section title={t("approval.command")}>
-          <Pre label={t("approval.command")}>
-            <CommandText value={shell.value} highlight={level === "medium" || level === "high"} />
-          </Pre>
+          <CommandBlock value={shell.value} highlight={level === "medium" || level === "high"} label={t("approval.command")} />
         </Section>
       )}
       {others.length > 0 && (
         <Section title={t("approval.input")}>
-          <dl className="flex flex-col gap-2">
-            {others.map((field) => (
-              <div key={field.label}>
-                <dt className="text-xs text-muted">{cleanLine(field.label, 40)}</dt>
-                <dd>
-                  <Pre label={cleanLine(field.label, 40)}>{field.value}</Pre>
-                </dd>
-              </div>
-            ))}
+          <dl className="flex flex-col gap-3.5">
+            {others.map((field) => {
+              const raw = cleanLine(field.label, 40);
+              const known = FIELD_LABEL[field.label];
+              const name = known ? t(known) : raw;
+              return (
+                <div key={field.label}>
+                  <dt className="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
+                    {name}
+                    {known && <span className="font-mono text-xs font-normal text-muted">{raw}</span>}
+                  </dt>
+                  <dd>
+                    <CodeBlock text={field.value} label={name} />
+                  </dd>
+                </div>
+              );
+            })}
           </dl>
         </Section>
       )}
