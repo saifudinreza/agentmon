@@ -17,7 +17,7 @@ Service worker hanya aktif di build produksi. Untuk mencoba offline: `build`, `p
 
 - **Manifest** (`src/pwa/manifest.ts`): nama, ikon, mode layar penuh (`standalone`), warna. Dibangun menjadi `manifest.webmanifest`.
 - **Service worker** (`src/sw.ts`, ditulis sendiri dan dibangun `vite-plugin-pwa` dengan strategi `injectManifest`): menyimpan semua berkas aplikasi saat pertama dibuka. Setelah itu kerangka terbuka tanpa jaringan, termasuk alamat seperti `/pair#...` (semua navigasi dijawab `index.html`). Versi baru mengganti yang lama otomatis.
-- **Ikon** (`public/icons/`): dibuat oleh `scripts/make-icons.ts` (`pnpm --filter @agentmon/web icons`) dan ikut di-commit. Ada versi biasa, *maskable* (untuk Android), dan `apple-touch-icon` (iOS). Test memastikan ikon yang di-commit sama dengan hasil skrip.
+- **Ikon** (`public/icons/`): dibuat dari logo sumber `assets/logo.jpeg` oleh `scripts/make-icons.ps1` (`pnpm --filter @agentmon/web icons`, butuh Windows PowerShell) dan ikut di-commit. Ada versi biasa, *maskable* (untuk Android, logo di dalam lingkaran aman 80%), dan `apple-touch-icon` (iOS). Jalankan ulang skrip bila logo berubah.
 - **Pita offline**: muncul di bawah bilah atas saat HP kehilangan jaringan.
 
 ## Tata letak dan tema
