@@ -13,7 +13,8 @@ describe("hangCh", () => {
     expect(hangCh("+  const a = 1;", 1)).toBe(5);
   });
   test("dibatasi supaya baris yang sangat dalam tetap punya ruang baca", () => {
-    expect(hangCh(`${" ".repeat(40)}x`)).toBe(12);
+    expect(hangCh(`${" ".repeat(40)}x`)).toBe(24);
+    expect(hangCh(`${" ".repeat(16)}x`)).toBe(18); // lanjutan tetap di kanan awal kode
   });
 });
 
