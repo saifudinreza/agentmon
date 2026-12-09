@@ -52,3 +52,9 @@ Panduan langkah demi langkah: [docs/panduan-pengguna.md](docs/panduan-pengguna.m
 pnpm install
 pnpm check      # lint, typecheck, test, build, ukuran, rahasia
 ```
+
+## Lisensi
+
+AgentMon dirilis dengan [Apache License 2.0](LICENSE). Anda boleh memakai, mengubah, dan menyebarkan kode ini, termasuk untuk keperluan komersial, asalkan menyertakan berkas `LICENSE` dan `NOTICE` serta menandai berkas yang Anda ubah.
+
+Copyright 2026 Saifudin Reza.
