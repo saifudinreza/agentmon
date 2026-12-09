@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentMon: setujui aksi Claude Code dari HP</title>
+  <meta name="description" content="AgentMon menahan aksi agent coding (Claude Code) yang mengubah berkas sampai Anda menyetujuinya dari HP. Lihat diff, level risiko, lalu putuskan. Gratis dan open source.">
+  <meta property="og:title" content="AgentMon: review dulu, baru izinkan">
+  <meta property="og:description" content="Pantau dan setujui aksi Claude Code dari HP. Diff per bagian, level risiko, rollback, enkripsi ujung ke ujung.">
+  <meta property="og:image" content="/assets/logo.png">
+  <meta name="theme-color" content="#f7f6f2">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Dela+Gothic+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="AgentMon, ke atas">
+      <img src="/assets/favicon.png" alt="" width="36" height="36">
+      <span>AgentMon</span>
+    </a>
+    <nav class="nav" aria-label="Navigasi utama">
+      <a href="#fitur">Fitur</a>
+      <a href="#kenapa">Kenapa</a>
+      <a href="#pasang">Pasang</a>
+      <a href="#pairing">Pairing</a>
+      <a href="#pakai">Pakai</a>
+    </nav>
+    <a class="btn btn-small" href="#unduh">Unduh</a>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="tag">Gratis &middot; Open source &middot; Beta</p>
+        <h1>Review dulu,<br><mark>baru izinkan.</mark></h1>
+        <p class="lead">AgentMon menahan aksi Claude Code yang mengubah berkas sampai Anda menjawab dari HP. Lihat perubahannya, cek level risikonya, lalu setujui atau tolak. Dari sofa, dari kereta, dari mana saja.</p>
+        <div class="cta-row">
+          <a class="btn" href="#unduh">Unduh gratis</a>
+          <a class="btn btn-ghost" href="#pasang">Cara pasang</a>
+        </div>
+        <ul class="hero-points">
+          <li>Laptop Windows, macOS, Linux</li>
+          <li>HP Android (Chrome) &amp; iPhone (Safari)</li>
+          <li>Terenkripsi ujung ke ujung</li>
+        </ul>
+      </div>
+
+      <div class="hero-art" aria-hidden="true">
+        <div class="burst">BZZT!</div>
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="phone-screen">
+            <div class="ph-head"><span class="dot ok"></span> Laptop saya &middot; Online</div>
+            <div class="card-approval">
+              <div class="ca-top">
+                <span class="pill pill-wait">Menunggu Anda</span>
+                <span class="pill pill-mid">Risiko sedang</span>
+              </div>
+              <p class="ca-title">Claude mau mengubah <code>src/api/user.ts</code></p>
+              <pre class="diff"><span class="del">- const limit = 10;</span><span class="add">+ const limit = Number(env.LIMIT ?? 10);</span><span class="ctx">  export function list() {</span></pre>
+              <p class="ca-why">Kenapa sedang: mengubah konfigurasi yang dibaca dari lingkungan.</p>
+              <div class="ca-actions">
+                <span class="b b-deny">Tolak</span>
+                <span class="b b-ok">Setujui</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <img class="mascot" src="/assets/logo.png" alt="" width="200" height="200">
+      </div>
+    </section>
+
+    <!-- LIVE STATS -->
+    <section class="stats" aria-labelledby="stats-title">
+      <h2 id="stats-title" class="sr-only">Statistik langsung</h2>
+      <div class="stat stat-live">
+        <span class="live-dot" aria-hidden="true"></span>
+        <strong data-stat="online">&mdash;</strong>
+        <span>sedang di halaman ini</span>
+      </div>
+      <div class="stat">
+        <strong data-stat="today">&mdash;</strong>
+        <span>pengunjung hari ini</span>
+      </div>
+      <div class="stat">
+        <strong data-stat="total">&mdash;</strong>
+        <span>total pengunjung</span>
+      </div>
+      <div class="stat">
+        <strong data-stat="users">&mdash;</strong>
+        <span>sudah mengunduh / memasang</span>
+      </div>
+      <div class="stat">
+        <strong data-stat="stars">&mdash;</strong>
+        <span>bintang di GitHub</span>
+      </div>
+      <p class="stats-note" data-stats-note>Diperbarui otomatis setiap 15 detik. Tanpa cookie, tanpa menyimpan IP.</p>
+    </section>
+
+    <!-- APA INI -->
+    <section class="section" id="apa">
+      <div class="section-head">
+        <p class="kicker">Bab 1</p>
+        <h2>Apa itu AgentMon?</h2>
+      </div>
+      <div class="split">
+        <p class="prose">Agent coding seperti Claude Code bisa bekerja lama sendirian: menulis berkas, menjalankan perintah, memasang paket. Masalahnya, Anda harus terus duduk di depan laptop untuk menjawab "boleh?" setiap kali ia mau melakukan sesuatu. Kalau ditinggal, agent macet. Kalau diberi izin penuh, Anda tidak tahu apa yang diubah.</p>
+        <p class="prose">AgentMon adalah <strong>jembatan kecil antara laptop dan HP Anda</strong>. Program kecil (daemon) di laptop menangkap setiap aksi agent. Aksi yang mengubah berkas ditahan, dikirim terenkripsi ke HP, dan baru dilanjutkan setelah Anda memutuskan. Ibaratnya satpam yang menelepon Anda sebelum membukakan pintu untuk tamu.</p>
+      </div>
+
+      <ol class="flow" aria-label="Cara kerja">
+        <li><span class="flow-n">1</span><b>Laptop</b><span>Claude Code mau menulis berkas. Hook mengirimnya ke daemon AgentMon.</span></li>
+        <li><span class="flow-n">2</span><b>Relay</b><span>Pesan terenkripsi diteruskan lewat internet. Relay tidak bisa membaca isinya.</span></li>
+        <li><span class="flow-n">3</span><b>HP</b><span>HP berbunyi. Anda lihat diff dan risikonya, lalu Setujui atau Tolak.</span></li>
+        <li><span class="flow-n">4</span><b>Lanjut</b><span>Jawaban kembali ke laptop dan agent meneruskan kerjanya sesuai keputusan Anda.</span></li>
+      </ol>
+    </section>
+
+    <!-- FITUR -->
+    <section class="section" id="fitur">
+      <div class="section-head">
+        <p class="kicker">Bab 2</p>
+        <h2>Fitur</h2>
+      </div>
+      <div class="grid">
+        <article class="panel">
+          <div class="icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 5h19l8 8v30H11z" fill="#fff"/><rect x="11" y="19" width="27" height="9" fill="#ffd400" stroke="none"/><path d="M11 5h19l8 8v30H11z"/><path d="M30 5v8h8"/><path d="M15 13h9"/><path d="M15 23.5h4M17 21.5v4M22 23.5h12"/><path d="M15 34h4"/><path d="M22 34h11" stroke-dasharray="2.5 3"/></svg></div>
+          <h3>Diff per bagian</h3>
+          <p>Lihat persis baris yang berubah. Terima sebagian bagian (hunk) saja, atau tolak dengan alasan yang dibaca agent. Bisa juga dengan geser kartu.</p>
+        </article>
+        <article class="panel">
+          <div class="icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 35a17 17 0 0 1 34 0z" fill="#fff"/><path d="M24 35L41 35A17 17 0 0 0 37 24.1z" fill="#ffd400"/><path d="M7 35a17 17 0 0 1 34 0z"/><path d="M24 18v3.5M12 23l2.5 2.5M36 23l-2.5 2.5"/><path d="M24 35l9-12"/><circle cx="24" cy="35" r="2.6" fill="#16161a"/><path d="M4 42h40"/></svg></div>
+          <h3>Level risiko</h3>
+          <p>Setiap aksi diberi label rendah, sedang, atau tinggi beserta alasannya. Risiko tinggi butuh konfirmasi dua ketukan supaya tidak terpencet.</p>
+        </article>
+        <article class="panel">
+          <div class="icon"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="8.5" r="4.5" fill="#fff"/><path d="M21 13v5h6v-5"/><path d="M12 18h24v6H12z" fill="#ffd400"/><path d="M9 31h30v12H9z" fill="#fff"/><path d="M17.5 37l4.5 3.5 8.5-7.5"/><path d="M6 25.5l3 2M42 25.5l-3 2"/></svg></div>
+          <h3>Aturan otomatis</h3>
+          <p>Bosan ditanya untuk <code>npm test</code>? Buat aturan (policy) agar aksi yang jelas aman langsung lolos, dan cabut kapan saja.</p>
+        </article>
+        <article class="panel">
+          <div class="icon"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="9" fill="#ffd400" stroke="none"/><path d="M31 37.1A14 14 0 1 0 10.8 20.2"/><path d="M16.3 16.9l-5.5 3.3-2-6.1"/><path d="M24 18.5V25l4.5 3"/><circle cx="24" cy="25" r="1.6" fill="#16161a" stroke="none"/></svg></div>
+          <h3>Rekap &amp; rollback</h3>
+          <p>Setelah agent selesai satu giliran, dapat rekap berkas yang berubah, diff gabungan, kolom umpan balik, dan tombol kembali ke titik sebelum giliran.</p>
+        </article>
+        <article class="panel">
+          <div class="icon"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="15" width="13" height="10" rx="1" fill="#fff"/><path d="M1 28.5h17"/><rect x="34" y="11" width="12" height="19" rx="2.5" fill="#fff"/><path d="M38.5 26.5h3"/><path d="M9.5 29v6.5h30.5V30" stroke-dasharray="2 3"/><path d="M20.5 21v-3.5a3.5 3.5 0 0 1 7 0V21"/><rect x="18" y="21" width="12" height="10" rx="1.5" fill="#ffd400"/><path d="M24 24.5v3"/></svg></div>
+          <h3>Enkripsi ujung ke ujung</h3>
+          <p>Laptop dan HP saling kenal lewat pairing QR. Relay di tengah hanya meneruskan pesan terkunci dan hanya melihat metadata.</p>
+        </article>
+        <article class="panel">
+          <div class="icon"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="15" y="7" width="18" height="33" rx="3" fill="#fff"/><path d="M21.5 10.5h5"/><rect x="18.5" y="16" width="11" height="8" rx="1" fill="#ffd400" stroke-width="2"/><path d="M21 29h6M21 33h4" stroke-width="2"/><path d="M10 12L6 9M9 20.5H4M10 29l-4 3M38 12l4-3M39 20.5h5M38 29l4 3"/></svg></div>
+          <h3>Notifikasi push</h3>
+          <p>HP berbunyi saat ada izin yang menunggu atau agent selesai bekerja. Jalan di Android dan iPhone (aplikasi di layar utama).</p>
+        </article>
+        <article class="panel">
+          <div class="icon"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="9" width="40" height="30" rx="3" fill="#fff"/><path d="M4 16h40"/><circle cx="9" cy="12.5" r="0.6" fill="#16161a"/><circle cx="13" cy="12.5" r="0.6" fill="#16161a"/><path d="M10 23l4.5 3.5L10 30"/><rect x="27" y="21.5" width="4" height="11" rx="0.5" fill="#ffd400"/><rect x="34" y="21.5" width="4" height="11" rx="0.5" fill="#ffd400"/></svg></div>
+          <h3>Jeda kapan saja</h3>
+          <p>Sedang di depan laptop? <code>cli pause</code> mengembalikan pertanyaan ke terminal. <code>cli resume</code> untuk menahan lagi.</p>
+        </article>
+        <article class="panel">
+          <div class="icon"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="26" height="34" rx="2" fill="#fff"/><path d="M13 5v7M20 5v7M27 5v7"/><rect x="11" y="22" width="18" height="6" fill="#ffd400" stroke="none"/><path d="M12 19h16M12 25h16M12 31h10M12 37h6"/><path d="M30 42l1.5-5.5L42 22l4 3-10.5 14.5z" fill="#ffd400"/><path d="M31.5 36.5l4 2.5"/></svg></div>
+          <h3>Ringkasan AI (opsional)</h3>
+          <p>Ringkasan giliran kerja buatan AI memakai kuota Anda sendiri. Bawaannya mati; nyalakan bila perlu.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- KENAPA -->
+    <section class="section section-ink" id="kenapa">
+      <div class="section-head">
+        <p class="kicker">Bab 3</p>
+        <h2>Kenapa harus pakai AgentMon?</h2>
+      </div>
+      <div class="versus">
+        <div class="vs-col">
+          <h3>Tanpa AgentMon</h3>
+          <ul class="x-list">
+            <li>Harus menunggu di depan laptop untuk menjawab setiap "boleh?".</li>
+            <li>Ditinggal sebentar, agent macet menunggu jawaban.</li>
+            <li>Izin penuh (<em>bypass</em>) berarti tidak tahu apa yang diubah sampai terlambat.</li>
+            <li>Kalau hasilnya salah, membereskannya manual.</li>
+          </ul>
+        </div>
+        <div class="vs-badge" aria-hidden="true">VS</div>
+        <div class="vs-col vs-good">
+          <h3>Dengan AgentMon</h3>
+          <ul class="check-list">
+            <li>Jawab dari HP dalam hitungan detik, di mana saja.</li>
+            <li>Lihat diff dan risiko sebelum memutuskan, bukan sesudahnya.</li>
+            <li>Aksi aman lolos otomatis lewat aturan; yang penting saja yang ditanyakan.</li>
+            <li>Rollback ke sebelum giliran bila hasilnya tidak sesuai.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="why-grid">
+        <div><b>Review-first.</b> AgentMon alat untuk meninjau, bukan remote control. Ia tidak mengirim perintah bebas dari HP ke agent.</div>
+        <div><b>Tidak pernah bikin macet.</b> Kalau daemon mati atau HP tidak terjangkau, Claude Code bertanya di terminal seperti biasa.</div>
+        <div><b>Gratis &amp; terbuka.</b> Kode lengkap di GitHub. Relay dan aplikasi HP bisa Anda pasang sendiri di layanan gratis.</div>
+      </div>
+    </section>
+
+    <!-- PASANG -->
+    <section class="section" id="pasang">
+      <div class="section-head">
+        <p class="kicker">Bab 4</p>
+        <h2>Cara pasang, langkah demi langkah</h2>
+        <p class="section-sub">Tidak perlu jago coding. Ikuti urutannya dari atas ke bawah. Di setiap langkah ada kotak <b>Berhasil kalau&hellip;</b> supaya Anda tahu langkah itu sudah benar sebelum lanjut.</p>
+      </div>
+
+      <div class="roadmap">
+        <a class="rm" href="#bagian-a"><span class="rm-l">A</span><b>Siapkan laptop</b><span>Pasang alat-alat yang dibutuhkan.</span><em>&plusmn; 15 menit</em></a>
+        <a class="rm" href="#bagian-b"><span class="rm-l">B</span><b>Buat &ldquo;kantor pos&rdquo; pribadi</b><span>Server gratis pengantar pesan laptop &harr; HP. Sekali saja.</span><em>&plusmn; 20 menit</em></a>
+        <a class="rm" href="#bagian-c"><span class="rm-l">C</span><b>Pasang AgentMon</b><span>Sambungkan Claude Code ke HP Anda.</span><em>&plusmn; 10 menit</em></a>
+      </div>
+
+      <details class="glossary">
+        <summary>Bingung istilahnya? Buka kamus mini</summary>
+        <dl>
+          <dt>Terminal</dt><dd>Jendela untuk mengetik perintah ke komputer. Di Windows namanya PowerShell.</dd>
+          <dt>Perintah</dt><dd>Baris teks di kotak hitam pada halaman ini. Anda cukup menyalin, menempel, lalu menekan Enter.</dd>
+          <dt>Relay</dt><dd>&ldquo;Tukang pos&rdquo; di internet yang mengantar pesan antara laptop dan HP. Pesannya terkunci, jadi tukang pos tidak bisa membacanya.</dd>
+          <dt>Aplikasi HP</dt><dd>Aplikasi AgentMon yang dibuka di HP lewat browser lalu dipasang ke layar utama, tanpa Play Store atau App Store.</dd>
+          <dt>Daemon</dt><dd>Program kecil yang diam-diam berjalan di laptop dan menahan aksi Claude Code sampai Anda menjawab.</dd>
+          <dt>Hook</dt><dd>&ldquo;Kabel&rdquo; yang membuat Claude Code melapor ke daemon sebelum mengubah berkas.</dd>
+          <dt>Fork</dt><dd>Salinan kode AgentMon di akun GitHub Anda sendiri, supaya layanan gratis bisa memasangnya untuk Anda.</dd>
+        </dl>
+      </details>
+
+      <div class="os-pick">
+        <span>Laptop saya memakai:</span>
+        <div class="os-tabs" role="tablist" aria-label="Sistem operasi">
+          <button role="tab" aria-selected="true" data-os-tab="win">Windows</button>
+          <button role="tab" aria-selected="false" data-os-tab="mac">macOS</button>
+          <button role="tab" aria-selected="false" data-os-tab="linux">Linux</button>
+        </div>
+      </div>
+      <p class="hint os-note">Perintah AgentMon sendiri sama di semua sistem. Yang berbeda: cara membuka terminal, cara memasang alat, dan cara menulis &ldquo;variabel&rdquo; (pengaturan sementara) di langkah C2. Pilihan di atas menyesuaikan semuanya.</p>
+
+      <!-- ===== BAGIAN A ===== -->
+      <h3 class="part" id="bagian-a"><span>A</span> Siapkan laptop</h3>
+      <ol class="steps">
+        <li>
+          <h4>Buka terminal</h4>
+          <p class="what">Terminal adalah tempat Anda menempelkan perintah. Biarkan jendela ini terbuka sampai selesai.</p>
+          <p data-os="win">Tekan tombol <kbd>Windows</kbd>, ketik <b>PowerShell</b>, lalu tekan <kbd>Enter</kbd>.</p>
+          <p data-os="mac" hidden>Tekan <kbd>Cmd</kbd> + <kbd>Spasi</kbd>, ketik <b>Terminal</b>, lalu tekan <kbd>Enter</kbd>.</p>
+          <p data-os="linux" hidden>Tekan <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>T</kbd>.</p>
+          <div class="howto">
+            <b>Cara menjalankan perintah di halaman ini:</b> klik <span class="fake-btn">Salin</span> di kotak hitam, klik di jendela terminal,
+            tempel dengan <kbd data-os="win">Ctrl</kbd><kbd data-os="mac" hidden>Cmd</kbd><kbd data-os="linux" hidden>Ctrl + Shift</kbd> + <kbd>V</kbd>, lalu tekan <kbd>Enter</kbd>.
+            Tunggu sampai selesai (kursor kembali berkedip) sebelum perintah berikutnya.
+          </div>
+        </li>
+        <li>
+          <h4>Pasang Node.js</h4>
+          <p class="what">Node.js adalah &ldquo;mesin&rdquo; yang menjalankan AgentMon.</p>
+          <div data-os="win mac">
+            <p>Buka <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a>, klik tombol unduh versi <b>LTS</b> (22 atau lebih baru), buka berkas yang terunduh, lalu klik <b>Next</b> / <b>Continue</b> sampai selesai. Pilihan bawaan sudah benar.</p>
+            <p><b>Setelah itu tutup terminal, lalu buka lagi</b> supaya Node.js dikenali.</p>
+          </div>
+          <div data-os="linux" hidden>
+            <p>Untuk Ubuntu / Debian. Saat diminta kata sandi, ketik kata sandi laptop Anda (tulisannya memang tidak tampil), lalu <kbd>Enter</kbd>.</p>
+            <div class="code"><pre><code>curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs</code></pre></div>
+          </div>
+          <p>Periksa:</p>
+          <div class="code"><pre><code>node --version</code></pre></div>
+          <p class="ok">Berhasil kalau muncul <code>v22</code> atau angka yang lebih besar, misalnya <code>v22.11.0</code>.</p>
+        </li>
+        <li>
+          <h4>Pasang Git</h4>
+          <p class="what">Git dipakai untuk mengambil kode AgentMon dan untuk fitur &ldquo;kembali ke sebelum giliran&rdquo; (rollback).</p>
+          <p data-os="win">Buka <a href="https://git-scm.com/download/win" target="_blank" rel="noopener">git-scm.com/download/win</a>, unduh, jalankan, lalu klik <b>Next</b> terus sampai <b>Install</b>. Tutup dan buka lagi PowerShell.</p>
+          <div data-os="mac" hidden>
+            <p>Jalankan perintah ini, lalu klik <b>Install</b> di jendela yang muncul. Kalau muncul pesan &ldquo;already installed&rdquo;, berarti Git sudah ada.</p>
+            <div class="code"><pre><code>xcode-select --install</code></pre></div>
+          </div>
+          <div data-os="linux" hidden>
+            <div class="code"><pre><code>sudo apt-get install -y git</code></pre></div>
+          </div>
+          <div class="code"><pre><code>git --version</code></pre></div>
+          <p class="ok">Berhasil kalau muncul <code>git version 2.&hellip;</code></p>
+        </li>
+        <li>
+          <h4>Pasang pnpm</h4>
+          <p class="what">pnpm adalah pengunduh &ldquo;bahan-bahan&rdquo; yang dibutuhkan AgentMon.</p>
+          <div class="code" data-os="win"><pre><code>npm install -g pnpm@12.16.1</code></pre></div>
+          <div class="code" data-os="mac linux" hidden><pre><code>sudo npm install -g pnpm@12.16.1</code></pre></div>
+          <div class="code"><pre><code>pnpm --version</code></pre></div>
+          <p class="ok">Berhasil kalau muncul <code>12.16.1</code>.</p>
+          <div class="fix" data-os="win">
+            <b>Muncul tulisan merah &ldquo;running scripts is disabled on this system&rdquo;?</b> Itu pengaman bawaan Windows. Jalankan perintah ini, ketik <kbd>Y</kbd> lalu <kbd>Enter</kbd>, kemudian ulangi perintah di atas:
+            <div class="code"><pre><code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></pre></div>
+          </div>
+        </li>
+        <li>
+          <h4>Pastikan Claude Code sudah ada</h4>
+          <p class="what">AgentMon mengawasi Claude Code, jadi Claude Code harus sudah terpasang dan bisa dipakai.</p>
+          <div class="code"><pre><code>claude --version</code></pre></div>
+          <p class="ok">Berhasil kalau muncul nomor versi. Kalau muncul &ldquo;not recognized&rdquo; / &ldquo;command not found&rdquo;, pasang dulu Claude Code dari <a href="https://claude.com/claude-code" target="_blank" rel="noopener">claude.com/claude-code</a>.</p>
+        </li>
+      </ol>
+
+      <!-- ===== BAGIAN B ===== -->
+      <h3 class="part" id="bagian-b"><span>B</span> Buat &ldquo;kantor pos&rdquo; pribadi (sekali saja)</h3>
+      <div class="callout">
+        <p><b>Kenapa perlu ini?</b> Laptop dan HP Anda tidak bisa saling menghubungi langsung lewat internet. Jadi kita pasang dua hal di layanan gratis: <b>relay</b> (tukang pos) dan <b>aplikasi HP</b> (kotak surat di HP). Semuanya milik Anda sendiri, dan pesannya dikunci sehingga tukang pos tidak bisa membacanya.</p>
+        <p><b>Yang dibutuhkan:</b> akun gratis di GitHub, Neon, Cloudflare, dan Render. Keempatnya bisa daftar dengan akun GitHub. Tidak perlu kartu kredit.</p>
+        <p><b>Siapkan aplikasi catatan</b> (Notepad atau sejenisnya) untuk mencatat tiga alamat: <span class="tagn">1</span> alamat database, <span class="tagn">2</span> alamat aplikasi HP, <span class="tagn">3</span> alamat relay. Alamat database itu <b>rahasia</b>: jangan dibagikan ke siapa pun.</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h4>Salin (fork) kode ke akun GitHub Anda</h4>
+          <p>Masuk ke <a href="https://github.com" target="_blank" rel="noopener">github.com</a> (daftar dulu kalau belum punya). Buka <a href="https://github.com/saifudinreza/agentmon" target="_blank" rel="noopener">github.com/saifudinreza/agentmon</a>, klik <b>Fork</b> di kanan atas, lalu <b>Create fork</b>.</p>
+          <p class="ok">Berhasil kalau Anda sekarang punya halaman <code>github.com/NAMA-ANDA/agentmon</code>.</p>
+        </li>
+        <li>
+          <h4>Buat database di Neon</h4>
+          <p class="what">Database adalah buku catatan relay: laptop dan HP mana saja yang sudah dipasangkan.</p>
+          <ol class="sub">
+            <li>Daftar di <a href="https://neon.tech" target="_blank" rel="noopener">neon.tech</a> (pilih <b>Continue with GitHub</b>).</li>
+            <li>Klik <b>Create project</b>, beri nama <code>agentmon</code>, pilih region terdekat (misalnya Singapore), lalu buat.</li>
+            <li>Di halaman proyek, klik <b>Connect</b> dan salin <b>connection string</b> yang diawali <code>postgresql://</code>.</li>
+          </ol>
+          <p class="ok">Berhasil kalau Anda sudah mencatat <span class="tagn">1</span> alamat database.</p>
+        </li>
+        <li>
+          <h4>Pasang aplikasi HP di Cloudflare Pages</h4>
+          <ol class="sub">
+            <li>Masuk ke <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a>, buka <b>Workers &amp; Pages</b> &rsaquo; <b>Create</b> &rsaquo; tab <b>Pages</b> &rsaquo; <b>Connect to Git</b>, lalu pilih repo <code>agentmon</code> milik Anda.</li>
+            <li>Di bagian pengaturan build, isi <b>Build command</b>:
+              <div class="code"><pre><code>corepack enable &amp;&amp; pnpm install --frozen-lockfile &amp;&amp; pnpm --filter @agentmon/web build</code></pre></div>
+            </li>
+            <li>Isi <b>Build output directory</b>:
+              <div class="code"><pre><code>packages/web/dist</code></pre></div>
+            </li>
+            <li>Buka <b>Environment variables</b>, tambahkan nama <code>NODE_VERSION</code> dengan nilai <code>22</code>.</li>
+            <li>Klik <b>Save and Deploy</b>, lalu tunggu sekitar 3 menit.</li>
+          </ol>
+          <p class="ok">Berhasil kalau alamat yang diberikan (mirip <code>https://agentmon-xxx.pages.dev</code>) membuka aplikasi AgentMon. Catat sebagai <span class="tagn">2</span> alamat aplikasi HP.</p>
+        </li>
+        <li>
+          <h4>Pasang relay di Render</h4>
+          <ol class="sub">
+            <li>Daftar di <a href="https://render.com" target="_blank" rel="noopener">render.com</a> dengan akun GitHub.</li>
+            <li>Klik <b>New</b> &rsaquo; <b>Blueprint</b>, lalu pilih repo <code>agentmon</code> milik Anda. Render membaca pengaturan yang sudah disiapkan dan menampilkan layanan <code>agentmon-relay</code>.</li>
+            <li>Isi dua kolom yang diminta:
+              <ul>
+                <li><code>DATABASE_URL</code>: tempel <span class="tagn">1</span> alamat database.</li>
+                <li><code>PAIRING_ALLOWED_ORIGINS</code>: tempel <span class="tagn">2</span> alamat aplikasi HP (tanpa garis miring di akhir).</li>
+              </ul>
+            </li>
+            <li>Klik <b>Apply</b> / <b>Deploy Blueprint</b>, lalu tunggu sampai statusnya <b>Live</b> (sekitar 5 menit).</li>
+          </ol>
+          <p class="ok">Berhasil kalau membuka <code>ALAMAT-RELAY/health</code> di browser menampilkan <code>{"status":"ok"}</code>. Catat alamatnya (mirip <code>https://agentmon-relay-xxx.onrender.com</code>) sebagai <span class="tagn">3</span> alamat relay.</p>
+          <p class="hint">Relay gratis &ldquo;tidur&rdquo; kalau lama tidak dipakai dan butuh sekitar 50 detik untuk bangun. Itu normal.</p>
+        </li>
+      </ol>
+
+      <!-- ===== BAGIAN C ===== -->
+      <h3 class="part" id="bagian-c"><span>C</span> Pasang AgentMon di laptop</h3>
+      <ol class="steps">
+        <li>
+          <h4>Ambil kode AgentMon</h4>
+          <p class="what">Ini membuat folder <code>agentmon</code> di folder pribadi Anda lalu memasang isinya. Butuh 1 sampai 3 menit.</p>
+          <div class="code" data-copy-kind="install"><pre><code>cd ~
+git clone https://github.com/saifudinreza/agentmon.git
+cd agentmon
+pnpm install</code></pre></div>
+          <p class="ok">Berhasil kalau proses berakhir tanpa tulisan merah <code>ERR</code>.</p>
+          <p class="hint">Setiap kali membuka terminal baru untuk AgentMon, masuk dulu ke foldernya dengan <code>cd ~/agentmon</code>.</p>
+        </li>
+        <li>
+          <h4>Daftarkan laptop ke relay</h4>
+          <p class="what">Relay hanya mau melayani laptop yang dikenalnya. Kita buat kunci admin acak, simpan di relay, lalu pakai kunci itu sekali untuk mendaftarkan laptop.</p>
+          <p><b>1. Buat kunci admin.</b> Perintah ini membuat kunci acak dan menampilkannya:</p>
+          <div class="code" data-os="win"><pre><code>$env:AGENTMON_ADMIN_SECRET = node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))"
+$env:AGENTMON_ADMIN_SECRET</code></pre></div>
+          <div class="code" data-os="mac linux" hidden><pre><code>export AGENTMON_ADMIN_SECRET=$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")
+echo "$AGENTMON_ADMIN_SECRET"</code></pre></div>
+          <p><b>2. Simpan kunci di relay.</b> Blok (sorot) 64 huruf-angka yang muncul lalu salin. Di Render, buka <code>agentmon-relay</code> &rsaquo; <b>Environment</b> &rsaquo; <b>Add Environment Variable</b>: nama <code>ADMIN_SECRET</code>, nilai = kunci tadi, lalu <b>Save</b>. Tunggu sampai status kembali <b>Live</b> (sekitar 1 menit).</p>
+          <p><b>3. Daftarkan laptop.</b> Ganti <code>ALAMAT-RELAY-ANDA</code> dengan <span class="tagn">3</span> alamat relay:</p>
+          <div class="code" data-os="win"><pre><code>$env:AGENTMON_RELAY_URL = "https://ALAMAT-RELAY-ANDA.onrender.com"
+pnpm --filter @agentmon/bridge cli register --name "Laptop saya"
+Remove-Item Env:AGENTMON_ADMIN_SECRET</code></pre></div>
+          <div class="code" data-os="mac linux" hidden><pre><code>export AGENTMON_RELAY_URL="https://ALAMAT-RELAY-ANDA.onrender.com"
+pnpm --filter @agentmon/bridge cli register --name "Laptop saya"
+unset AGENTMON_ADMIN_SECRET</code></pre></div>
+          <p class="ok">Berhasil kalau muncul <code>Laptop terdaftar di &hellip;</code>. Alamat relay sudah tersimpan, jadi tidak perlu diisi lagi.</p>
+          <div class="fix">
+            <b>Terminal sempat tertutup sebelum langkah 3?</b> Isi lagi kuncinya dengan kunci yang sama seperti di Render:
+            <code data-os="win">$env:AGENTMON_ADMIN_SECRET = "KUNCI-ANDA"</code><code data-os="mac linux" hidden>export AGENTMON_ADMIN_SECRET="KUNCI-ANDA"</code>.
+            Jangan menempel kunci ini di chat, email, atau media sosial.
+          </div>
+        </li>
+        <li>
+          <h4>Sambungkan Claude Code</h4>
+          <p class="what">Memasang &ldquo;kabel&rdquo; (hook) supaya Claude Code melapor ke AgentMon. Pengaturan lama Anda tetap ada dan dicadangkan.</p>
+          <div class="code"><pre><code>pnpm --filter @agentmon/bridge cli setup --no-pair</code></pre></div>
+          <p class="ok">Lalu <b>tutup dan buka lagi</b> Claude Code yang sedang terbuka (termasuk di VS Code). Sesi lama belum memakai kabel baru.</p>
+        </li>
+        <li>
+          <h4>Nyalakan AgentMon otomatis</h4>
+          <p class="what">AgentMon akan menyala sendiri setiap kali Anda masuk ke laptop, jadi tidak perlu diingat.</p>
+          <div class="code"><pre><code>pnpm --filter @agentmon/bridge cli autostart install --hold
+pnpm --filter @agentmon/bridge cli status</code></pre></div>
+          <p class="ok">Berhasil kalau status menampilkan <code>Daemon: berjalan</code> dan <code>Relay: tersambung</code>. Tulisan &ldquo;tidak ada HP yang online&rdquo; itu wajar, karena HP baru dipasangkan di Bab 5.</p>
+        </li>
+        <li>
+          <h4>Siapkan notifikasi HP <small>(disarankan)</small></h4>
+          <p class="what">Supaya HP berbunyi saat ada yang perlu disetujui. Perintah ini membuat tiga kunci khusus notifikasi:</p>
+          <div class="code"><pre><code>pnpm --filter @agentmon/server push:keys</code></pre></div>
+          <p>Di Render (<code>agentmon-relay</code> &rsaquo; <b>Environment</b>), tambahkan tiga variabel: <code>VAPID_PUBLIC_KEY</code> dan <code>VAPID_PRIVATE_KEY</code> (salin dari hasil perintah, tanpa bagian <code>NAMA=</code>), serta <code>VAPID_SUBJECT</code> berisi <span class="tagn">2</span> alamat aplikasi HP. Lalu <b>Save</b>.</p>
+          <p class="ok">Berhasil kalau relay kembali <b>Live</b>. Notifikasi dinyalakan dari HP di Bab 5.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- PAIRING -->
+    <section class="section section-dots" id="pairing">
+      <div class="section-head">
+        <p class="kicker">Bab 5</p>
+        <h2>Pairing laptop ke HP</h2>
+        <p class="section-sub">Cukup sekali pindai QR. Setelah itu laptop dan HP saling kenal, dan semua pesan di antara keduanya terkunci.</p>
+      </div>
+
+      <div class="pair">
+        <div class="pair-step">
+          <span class="big-n">1</span>
+          <h3>Tampilkan QR di laptop</h3>
+          <p>Di terminal (folder <code>agentmon</code>), ganti <code>ALAMAT-APLIKASI-ANDA</code> dengan <span class="tagn">2</span> alamat aplikasi HP:</p>
+          <div class="code" data-os="win">
+            <pre><code>$env:AGENTMON_APP_URL = "https://ALAMAT-APLIKASI-ANDA.pages.dev"
+pnpm --filter @agentmon/bridge cli pair</code></pre>
+          </div>
+          <div class="code" data-os="mac linux" hidden>
+            <pre><code>export AGENTMON_APP_URL="https://ALAMAT-APLIKASI-ANDA.pages.dev"
+pnpm --filter @agentmon/bridge cli pair</code></pre>
+          </div>
+          <p class="hint">QR hanya berlaku beberapa menit. Kalau kedaluwarsa, jalankan lagi perintah <code>pair</code>.</p>
+        </div>
+        <div class="pair-step">
+          <span class="big-n">2</span>
+          <h3>Pindai dengan kamera HP</h3>
+          <p>Arahkan kamera HP ke QR, lalu ketuk tautan yang muncul.</p>
+          <div class="device-tabs">
+            <div class="device">
+              <h4>Android</h4>
+              <p>Tautan terbuka di Chrome dan HP langsung terpasang. Lanjut ke langkah 3.</p>
+            </div>
+            <div class="device">
+              <h4>iPhone</h4>
+              <p>Tautan terbuka di Safari. Ketuk <b>Salin tautan pairing</b> dulu. Aplikasi di layar utama iPhone tidak berbagi data dengan Safari, jadi tautan ini nanti ditempel di sana.</p>
+            </div>
+          </div>
+        </div>
+        <div class="pair-step">
+          <span class="big-n">3</span>
+          <h3>Pasang ke layar utama</h3>
+          <div class="device-tabs">
+            <div class="device">
+              <h4>Android (Chrome)</h4>
+              <p>Ketuk menu <b>&#8942;</b> &rsaquo; <b>Instal aplikasi</b> &rsaquo; <b>Instal</b>.</p>
+            </div>
+            <div class="device">
+              <h4>iPhone (Safari)</h4>
+              <p>Ketuk <b>Bagikan</b> &rsaquo; <b>Tambahkan ke Layar Utama</b> &rsaquo; <b>Tambah</b>. Buka AgentMon dari ikonnya, lalu tempel tautan pairing tadi.</p>
+            </div>
+          </div>
+          <p class="hint">Mulai sekarang, selalu buka AgentMon dari ikon di layar utama.</p>
+        </div>
+        <div class="pair-step">
+          <span class="big-n">4</span>
+          <h3>Nyalakan notifikasi</h3>
+          <p>Di aplikasi, buka <b>Pengaturan</b> &rsaquo; <b>Aktifkan notifikasi</b>, izinkan saat HP bertanya, lalu tekan tombol uji.</p>
+          <p class="ok">Berhasil kalau notifikasi uji masuk dan laptop Anda tampil <b>Online</b> di aplikasi.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAKAI -->
+    <section class="section" id="pakai">
+      <div class="section-head">
+        <p class="kicker">Bab 6</p>
+        <h2>Cara pakai sehari-hari</h2>
+      </div>
+      <div class="usage">
+        <div class="comic">
+          <div class="frame"><span class="fn">1</span><p>Kerjakan sesuatu dengan Claude Code seperti biasa.</p></div>
+          <div class="frame"><span class="fn">2</span><p>Agent mau mengubah berkas. <b>HP berbunyi.</b></p></div>
+          <div class="frame"><span class="fn">3</span><p>Buka kartunya: lihat diff dan level risiko.</p></div>
+          <div class="frame frame-hl"><span class="fn">4</span><p><b>Setujui</b>, <b>Tolak</b> dengan alasan, atau <b>tinjau per bagian</b>.</p></div>
+          <div class="frame"><span class="fn">5</span><p>Agent selesai satu giliran: terima <b>rekap</b>, beri umpan balik, atau <b>rollback</b>.</p></div>
+          <div class="frame"><span class="fn">6</span><p>Terlalu sering ditanya hal aman? Buat <b>aturan otomatis</b> dari HP.</p></div>
+        </div>
+        <div class="cheats">
+          <h3>Perintah yang sering dipakai</h3>
+          <dl>
+            <dt><code>cli status</code></dt><dd>Daemon jalan? Relay tersambung? Berapa HP terpasang?</dd>
+            <dt><code>cli pause</code> / <code>cli resume</code></dt><dd>Berhenti / mulai lagi menahan aksi.</dd>
+            <dt><code>cli devices</code></dt><dd>Lihat HP yang terpasang.</dd>
+            <dt><code>cli revoke &lt;nomor&gt;</code></dt><dd>Cabut HP yang hilang.</dd>
+            <dt><code>cli uninstall</code></dt><dd>Copot semuanya: hook, autostart, data.</dd>
+          </dl>
+          <p class="hint">Semua perintah diawali <code>pnpm --filter @agentmon/bridge</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- BATASAN -->
+    <section class="section" id="batasan">
+      <div class="section-head">
+        <p class="kicker">Catatan jujur</p>
+        <h2>Yang perlu Anda tahu</h2>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>Apakah "risiko rendah" berarti pasti aman?</summary>
+          <p>Tidak. Penilai risiko berbasis aturan, tanpa AI. Ia membantu, tapi bukan jaminan; tetap baca diff-nya.</p>
+        </details>
+        <details>
+          <summary>Rollback bisa mengembalikan apa saja?</summary>
+          <p>Hanya berkas di dalam repo git, berbasis checkpoint git. Tidak mencakup berkas yang diabaikan git, database, jaringan, atau paket yang terpasang.</p>
+        </details>
+        <details>
+          <summary>Bisa dipakai mengawasi agent yang tidak saya percaya?</summary>
+          <p>Jangan. Token hook berada di pengaturan Claude Code dan bisa dibaca agent yang diawasi. AgentMon untuk meninjau agent Anda sendiri.</p>
+        </details>
+        <details>
+          <summary>Agent apa saja yang didukung?</summary>
+          <p>Saat ini Claude Code. Dukungan Codex CLI belum ada. Mode <code>bypassPermissions</code> hanya dipantau, tidak ditahan.</p>
+        </details>
+        <details>
+          <summary>Sudah rilis resmi?</summary>
+          <p>Belum, masih beta. Paket belum terbit di npm, jadi dipasang dari repo GitHub. Belum diuji di semua jenis HP dan sistem operasi.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- UNDUH -->
+    <section class="download" id="unduh">
+      <img src="/assets/logo.png" alt="Maskot AgentMon" width="160" height="160">
+      <div>
+        <h2>Siap mencoba?</h2>
+        <p>Gratis, open source, dan Anda pegang kendali penuh atas relay dan data Anda.</p>
+        <div class="cta-row">
+          <a class="btn" href="https://github.com/saifudinreza/agentmon/archive/refs/heads/main.zip" data-track="download">Unduh ZIP</a>
+          <a class="btn btn-ghost" href="https://github.com/saifudinreza/agentmon" target="_blank" rel="noopener" data-track="github">Lihat di GitHub</a>
+        </div>
+        <div class="code code-inline" data-copy-kind="install">
+          <pre><code>git clone https://github.com/saifudinreza/agentmon.git</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p><b>AgentMon</b> &middot; dibuat untuk pengguna Claude Code yang ingin tetap memegang kendali.</p>
+    <p>
+      <a href="https://github.com/saifudinreza/agentmon" target="_blank" rel="noopener">GitHub</a> &middot;
+      <a href="https://github.com/saifudinreza/agentmon/blob/main/docs/panduan-pengguna.md" target="_blank" rel="noopener">Panduan lengkap</a> &middot;
+      <a href="https://github.com/saifudinreza/agentmon/blob/main/SECURITY.md" target="_blank" rel="noopener">Keamanan</a>
+    </p>
+    <p class="muted">AgentMon proyek independen dan tidak berafiliasi dengan Anthropic.</p>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
