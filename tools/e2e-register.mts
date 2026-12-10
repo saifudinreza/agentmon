@@ -15,6 +15,7 @@ const { createTestDatabase } = await import(new URL("server/src/db/testing.ts", 
 const { createDbDirectory } = await import(new URL("server/src/db/directory.ts", new URL("../packages/", import.meta.url)).href);
 const { createMachineRegistry } = await import(new URL("server/src/db/machines.ts", new URL("../packages/", import.meta.url)).href);
 const { createPairingService } = await import(new URL("server/src/db/pairing.ts", new URL("../packages/", import.meta.url)).href);
+const { createStore } = await import(new URL("server/src/db/index.ts", new URL("../packages/", import.meta.url)).href);
 const { startRelayServer } = await import(new URL("server/src/node.ts", new URL("../packages/", import.meta.url)).href);
 
 const SECRET = "e2e-rahasia-admin-yang-panjang-0123456789abcdef";
@@ -27,11 +28,14 @@ const check = (name: string, ok: boolean, detail = "") => {
 
 const handle = await createTestDatabase();
 const directory = createDbDirectory(handle.db);
+const pairingService = createPairingService(handle.db);
 const relay = await startRelayServer({
   directory,
   port: 0,
   host: "127.0.0.1",
-  pairing: { pairing: createPairingService(handle.db), directory },
+  pairing: { pairing: pairingService, directory },
+  // API untuk HP (seperti relay produksi): pairing E2E membaca kotak suratnya lewat /api/e2e/messages.
+  deviceApi: { directory, store: createStore(handle.db), devices: pairingService },
   admin: { secret: SECRET, registry: createMachineRegistry(handle.db) },
 });
 const relayUrl = `http://127.0.0.1:${relay.port}`;
@@ -96,22 +100,56 @@ try {
   const online = await waitFor(() => relay.hub.isMachineOnline(machineId));
   check("daemon asli tersambung ke relay memakai pengaturan dari berkas", online, daemonOut.split("\n").find((l) => l.includes("Relay:")) ?? "");
 
-  // 5. Pairing: `pair` asli menampilkan alamat, HP menukar kodenya.
-  const pairEnv = { ...process.env, AGENTMON_HOME: home, AGENTMON_APP_URL: "https://app.contoh.com", AGENTMON_RELAY_URL: "", AGENTMON_RELAY_TOKEN: "" };
-  const pair = spawn(process.execPath, [TSX, `${ROOT}/bridge/src/cli-main.ts`, "pair"], { cwd: `${ROOT}/bridge`, env: pairEnv });
-  children.push(pair);
+  // 5. Pairing TERENKRIPSI: laptop menjalankan `pair` (kode yang sama dengan CLI, token dari berkas) dan "HP" memakai kode pairing
+  //    aplikasi HP sungguhan (pairE2e: kunci publik + bukti rahasia QR, verifikasi tantangan, buka kunci data). `pair` versi sekarang
+  //    menolak HP tanpa kunci enkripsi, jadi menukar kode polos seperti dulu sudah tidak mewakili pengguna.
+  //    Dijalankan di proses ini karena pertanyaan sidik jari di laptop butuh terminal; jawabannya "ya" lewat opsi `confirm` (khusus uji).
+  const { runPair } = await import(new URL("bridge/src/pairing.ts", new URL("../packages/", import.meta.url)).href);
+  const { loadOrCreateMachineId } = await import(new URL("bridge/src/home.ts", new URL("../packages/", import.meta.url)).href);
+  const { parsePairingUrl } = await import(new URL("shared/src/pairing.ts", new URL("../packages/", import.meta.url)).href);
+  const { loadSodium } = await import(new URL("shared/src/crypto/index.ts", new URL("../packages/", import.meta.url)).href);
+  const { pairE2e } = await import(new URL("web/src/e2e/pair.ts", new URL("../packages/", import.meta.url)).href);
+  const { openKeyring, memoryBackend } = await import(new URL("web/src/e2e/keyring.ts", new URL("../packages/", import.meta.url)).href);
+
+  const memoryStorage = (): Storage => {
+    const items = new Map<string, string>();
+    return {
+      get length() {
+        return items.size;
+      },
+      clear: () => items.clear(),
+      getItem: (k: string) => items.get(k) ?? null,
+      key: (i: number) => [...items.keys()][i] ?? null,
+      removeItem: (k: string) => void items.delete(k),
+      setItem: (k: string, v: string) => void items.set(k, String(v)),
+    };
+  };
   let pairOut = "";
-  pair.stdout.on("data", (d) => (pairOut += d));
-  pair.stderr.on("data", (d) => (pairOut += d));
-  const pairClosed = new Promise<number>((resolve) => pair.on("close", (c) => resolve(c ?? -1)));
+  let fingerprintAsked = "";
+  const laptop = runPair({
+    relayUrl: saved!.relayUrl,
+    machineToken: saved!.token,
+    appUrl: "https://app.contoh.com",
+    out: (t: string) => (pairOut += `${t}\n`),
+    err: (t: string) => (pairOut += `${t}\n`),
+    renderQr: async () => "",
+    pollMs: 300,
+    e2e: { home, machineId: loadOrCreateMachineId(home), machineName: "Laptop E2E", confirm: async (q: string) => ((fingerprintAsked = q), true) },
+  }) as Promise<number>;
   const gotUrl = await waitFor(() => /#c=/.test(pairOut));
-  const match = /#c=([A-Za-z0-9_-]+)/.exec(pairOut);
-  check("pair menampilkan kode pairing dari relay (memakai token dari berkas)", gotUrl && !!match);
-  if (match) {
-    const redeemed = await fetch(`${relayUrl}/pair/redeem`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: match[1], name: "iPhone E2E" }) });
-    const body = (await redeemed.json()) as { machineId?: string; machineName?: string; deviceToken?: string };
-    check("HP menukar kode dan mendapat kredensial untuk laptop yang baru didaftarkan", redeemed.status === 200 && body.machineId === machineId && body.machineName === "Laptop E2E" && !!body.deviceToken);
-    const code = await Promise.race([pairClosed, new Promise<number>((r) => setTimeout(() => r(-99), 15000))]);
+  const link = parsePairingUrl(/https:\/\/app\.contoh\.com\/\S+/.exec(pairOut)?.[0] ?? "");
+  check("pair menampilkan tautan pairing terenkripsi dari relay (memakai token dari berkas)", gotUrl && !!link?.secret && !!link?.laptopKey && link?.machineId === machineId);
+  if (link) {
+    const s = await loadSodium();
+    const keyring = await openKeyring(s, memoryBackend(), (fn: () => Promise<unknown>) => fn());
+    const storage = memoryStorage();
+    let fingerprint = "";
+    const phone = await pairE2e(link, "iPhone E2E", { s, keyring, storage, pollMs: 200, waitMs: 20_000 }, (phase: { step: string; fingerprint?: string }) => {
+      if (phase.step === "confirm") fingerprint = phase.fingerprint ?? "";
+    });
+    check("HP menukar kode dengan kunci enkripsi dan menerima kunci data dari laptop yang baru didaftarkan", phone.status === "success" && phone.machine?.id === machineId && phone.machine?.name === "Laptop E2E" && !!keyring.machine(machineId), phone.status);
+    check("laptop meminta konfirmasi dengan sidik jari yang sama dengan yang tampil di HP", fingerprint.length > 0 && pairOut.replace(/(\d) (?=\d)/g, "$1").includes(fingerprint) && fingerprintAsked.includes("iPhone E2E"), fingerprint);
+    const code = await Promise.race([laptop, new Promise<number>((r) => setTimeout(() => r(-99), 15000))]);
     check("pair mendeteksi HP baru dan selesai (kode 0)", code === 0, `kode ${code}`);
   }
 

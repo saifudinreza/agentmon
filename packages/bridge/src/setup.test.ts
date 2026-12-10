@@ -236,9 +236,9 @@ describe("runSetup: pemasangan", () => {
 
   test("issue #82: daemon LAMA yang menolak token hook (401) membuat setup memperingatkan; daemon baru (405) tidak", async () => {
     const old = await setup({ home: fresh().home, claudeDir: fresh().claudeDir, portOpen: async () => true, probeHook: async () => 401 });
-    expect(old.out.join("\n")).toMatch(/daemon yang berjalan masih versi lama/);
+    expect(old.out.join("\n")).toMatch(/daemon yang berjalan menolak token hook[\s\S]*cli restart/);
     const current = await setup({ home: fresh().home, claudeDir: fresh().claudeDir, portOpen: async () => true, probeHook: async () => 405 });
-    expect(current.out.join("\n")).not.toMatch(/versi lama/);
+    expect(current.out.join("\n")).not.toMatch(/menolak token hook/);
     const down = await setup({ home: fresh().home, claudeDir: fresh().claudeDir, portOpen: async () => true, probeHook: async () => undefined });
     expect(down.out.join("\n")).not.toMatch(/versi lama/);
   });

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -151,12 +151,32 @@ describe("daemon tidak berjalan atau perintah salah", () => {
     expect(result.err).toContain("belum pernah dijalankan");
   });
 
-  test("perintah asing menampilkan cara pakai dengan kode 2; tanpa perintah juga menampilkannya", async () => {
-    expect(await cli(["terbang"], 1)).toMatchObject({ code: 2 });
-    expect((await cli(["terbang"], 1)).err).toContain("Pemakaian");
-    const none = await cli([], 1);
-    expect(none.code).toBe(0);
-    expect(none.err).toContain("Pemakaian");
+  test("perintah asing menampilkan cara pakai dengan kode 2; tanpa perintah atau help: cara pakai ke stdout dengan kode 0", async () => {
+    const unknown = await cli(["terbang"], 1);
+    expect(unknown.code).toBe(2);
+    expect(unknown.err).toContain("Perintah tidak dikenal: terbang");
+    expect(unknown.err).toContain("Pemakaian");
+    for (const argv of [[], ["help"], ["--help"], ["-h"]]) {
+      const help = await cli(argv, 1);
+      expect(help.code).toBe(0); // kode bukan 0 membuat pnpm mencetak ERR_PNPM_... merah
+      expect(help.out).toContain("Pemakaian");
+      expect(help.out).toContain("restart");
+      expect(help.err).toBe("");
+    }
+  });
+
+  test("pair menolak AGENTMON_APP_URL yang masih berisi tulisan contoh dari tutorial", async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runCli(["pair"], {
+      env: { AGENTMON_HOME: home, AGENTMON_APP_URL: "https://ALAMAT-APLIKASI-ANDA.pages.dev", AGENTMON_RELAY_URL: "https://relay.contoh.com", AGENTMON_RELAY_TOKEN: "t".repeat(40) },
+      out: (t) => out.push(t),
+      err: (t) => err.push(t),
+      pair: { fetch: async () => { throw new Error("relay tidak boleh dihubungi"); } },
+    });
+    expect(code).toBe(2);
+    expect(err.join("\n")).toContain("ALAMAT-APLIKASI-ANDA");
+    expect(err.join("\n")).toContain("Cloudflare Pages");
   });
 
   test("AGENTMON_PORT yang tidak valid dilaporkan", async () => {
@@ -236,5 +256,75 @@ describe("ui", () => {
 
   test("tanpa berkas token (daemon belum pernah dijalankan) dilaporkan", async () => {
     expect(await cli(["ui"], 47999)).toMatchObject({ code: 1 });
+  });
+});
+
+describe("restart (setelah update)", () => {
+  // Daemon palsu: port "terbuka" sampai diminta berhenti, lalu (bila autostart aktif) terbuka lagi pada pemeriksaan berikutnya.
+  async function restart(options: { running?: boolean; stopAccepted?: boolean; autostart?: boolean; comesBack?: boolean }) {
+    writeFileSync(join(home, "token"), "token-daemon-uji");
+    let open = options.running ?? true;
+    let stopped = false;
+    const stops: Array<{ port: number; token: string }> = [];
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runCli(["restart"], {
+      env: { AGENTMON_HOME: home, AGENTMON_PORT: "47998" },
+      out: (t) => out.push(t),
+      err: (t) => err.push(t),
+      autostartStatus: async () => ({ supported: true, enabled: options.autostart ?? true, mechanism: "uji" }),
+      restart: {
+        portOpen: async () => {
+          if (stopped && options.comesBack !== false && (options.autostart ?? true)) {
+            stopped = false;
+            open = true;
+            return false; // pemeriksaan "sudah berhenti?" melihat port tertutup sekali, lalu autostart menyalakannya lagi
+          }
+          return open;
+        },
+        stopDaemon: async (port, token) => {
+          stops.push({ port, token });
+          if (options.stopAccepted === false) return false;
+          open = false;
+          stopped = true;
+          return true;
+        },
+        stopWaitMs: 200,
+        startWaitMs: 200,
+      },
+    });
+    return { code, out: out.join("\n"), err: err.join("\n"), stops };
+  }
+
+  test("menghentikan daemon dengan token-nya lalu menunggu autostart menyalakannya lagi", async () => {
+    const r = await restart({});
+    expect(r.code).toBe(0);
+    expect(r.stops).toEqual([{ port: 47998, token: "token-daemon-uji" }]);
+    expect(r.out).toContain("Daemon menyala lagi");
+  });
+
+  test("tanpa autostart: daemon dihentikan dan pengguna diberi perintah untuk menyalakannya", async () => {
+    const r = await restart({ autostart: false });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("autostart install --hold");
+  });
+
+  test("autostart tidak menyalakannya lagi dalam batas waktu: gagal dengan petunjuk", async () => {
+    const r = await restart({ comesBack: false });
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("belum menyala lagi");
+  });
+
+  test("daemon tidak berjalan: tidak ada yang dihentikan", async () => {
+    const r = await restart({ running: false });
+    expect(r.code).toBe(1);
+    expect(r.stops).toEqual([]);
+    expect(r.err).toContain("tidak sedang berjalan");
+  });
+
+  test("daemon menolak berhenti (instalasi lain atau versi lama): dijelaskan, bukan diam", async () => {
+    const r = await restart({ stopAccepted: false });
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("instalasi AgentMon lain");
   });
 });

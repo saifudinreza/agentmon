@@ -212,6 +212,42 @@ describe("galat dari relay", () => {
     expect(t.all()).not.toContain(SECRET);
   });
 
+  test("404 dari alamat yang bukan relay AgentMon (/health juga 404): pesan menyuruh memeriksa ALAMAT, bukan ADMIN_SECRET", async () => {
+    const t = setup(() => status(404), {}, () => new Response("Not Found", { status: 404 }));
+    expect(await t.run()).toBe(1);
+    const text = t.err.join("\n");
+    expect(text).toMatch(/tidak terlihat seperti relay AgentMon/);
+    expect(text).toMatch(/health menjawab 404/);
+    expect(text).not.toMatch(/ADMIN_SECRET/);
+  });
+
+  test("404 dari relay AgentMon yang sehat: pesan menyebut ADMIN_SECRET dan menunggu status Live", async () => {
+    const t = setup(() => status(404));
+    expect(await t.run()).toBe(1);
+    expect(t.err.join("\n")).toMatch(/ADMIN_SECRET belum ditambahkan[\s\S]*Live/);
+  });
+});
+
+describe("tulisan contoh dari tutorial yang lupa diganti", () => {
+  test.each(["https://ALAMAT-RELAY-ANDA.onrender.com", "https://alamat-relay-anda.onrender.com/", "https://agentmon-relay-NAMA-ANDA.onrender.com"])(
+    "alamat %s ditolak dengan kode 2 SEBELUM menghubungi relay",
+    async (relayUrl) => {
+      const t = setup(() => new Error("relay tidak boleh dihubungi"));
+      expect(await t.run({ relayUrl })).toBe(2);
+      expect(t.calls).toEqual([]);
+      expect(t.healthCalls).toEqual([]);
+      expect(t.err.join("\n")).toMatch(/tulisan contoh[\s\S]*dashboard Render/);
+      expect(loadRelayConfig(home)).toBeUndefined();
+    },
+  );
+
+  test("rahasia admin KUNCI-ANDA ditolak tanpa dicetak ulang dan tanpa menghubungi relay", async () => {
+    const t = setup(() => new Error("relay tidak boleh dihubungi"));
+    expect(await t.run({ adminSecret: "KUNCI-ANDA" })).toBe(2);
+    expect(t.calls).toEqual([]);
+    expect(t.err.join("\n")).toMatch(/KUNCI-ANDA/);
+  });
+
   test("relay tidak terjangkau saat dibangunkan: kode 1, dan pendaftarannya tidak dikirim sama sekali", async () => {
     const t = setup((call) => created(call), {}, () => new TypeError("fetch failed"));
     expect(await t.run()).toBe(1);

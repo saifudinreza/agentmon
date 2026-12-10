@@ -28,6 +28,7 @@
       <a href="#pasang">Pasang</a>
       <a href="#pairing">Pairing</a>
       <a href="#pakai">Pakai</a>
+      <a href="#update">Update</a>
     </nav>
     <a class="btn btn-small" href="#unduh">Unduh</a>
   </header>
@@ -256,6 +257,7 @@
             tempel dengan <kbd data-os="win">Ctrl</kbd><kbd data-os="mac" hidden>Cmd</kbd><kbd data-os="linux" hidden>Ctrl + Shift</kbd> + <kbd>V</kbd>, lalu tekan <kbd>Enter</kbd>.
             Tunggu sampai selesai (kursor kembali berkedip) sebelum perintah berikutnya.
           </div>
+          <p class="hint">Kalau sebuah perintah AgentMon gagal, di bagian paling bawah muncul kotak merah <code>ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL</code>. Itu hanya tanda &ldquo;perintahnya gagal&rdquo;. Penjelasan yang sebenarnya, dalam bahasa Indonesia, ada di beberapa baris <b>di atas</b> kotak merah itu.</p>
         </li>
         <li>
           <h4>Pasang Node.js</h4>
@@ -295,7 +297,7 @@ sudo apt-get install -y nodejs</code></pre></div>
           <div class="code"><pre><code>pnpm --version</code></pre></div>
           <p class="ok">Berhasil kalau muncul <code>12.16.1</code>.</p>
           <div class="fix" data-os="win">
-            <b>Muncul tulisan merah &ldquo;running scripts is disabled on this system&rdquo;?</b> Itu pengaman bawaan Windows. Jalankan perintah ini, ketik <kbd>Y</kbd> lalu <kbd>Enter</kbd>, kemudian ulangi perintah di atas:
+            <b>Muncul tulisan merah &ldquo;running scripts is disabled on this system&rdquo; saat menjalankan perintah <code>npm</code> atau <code>pnpm</code>?</b> Itu pengaman bawaan Windows, biasanya sudah muncul di perintah <code>npm install</code> di atas. Jalankan perintah ini, ketik <kbd>Y</kbd> lalu <kbd>Enter</kbd>, kemudian ulangi perintah yang tadi gagal:
             <div class="code"><pre><code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></pre></div>
           </div>
         </li>
@@ -326,24 +328,32 @@ sudo apt-get install -y nodejs</code></pre></div>
           <ol class="sub">
             <li>Daftar di <a href="https://neon.tech" target="_blank" rel="noopener">neon.tech</a> (pilih <b>Continue with GitHub</b>).</li>
             <li>Klik <b>Create project</b>, beri nama <code>agentmon</code>, pilih region terdekat (misalnya Singapore), lalu buat.</li>
-            <li>Di halaman proyek, klik <b>Connect</b> dan salin <b>connection string</b> yang diawali <code>postgresql://</code>.</li>
+            <li>Di halaman proyek, klik <b>Connect</b>. Di jendela yang muncul, klik tombol salin (<b>Copy snippet</b>) di samping <b>connection string</b> yang diawali <code>postgresql://</code>. Kalau kata sandinya tampil sebagai bintang <code>****</code>, klik <b>Show password</b> dulu.</li>
           </ol>
-          <p class="ok">Berhasil kalau Anda sudah mencatat <span class="tagn">1</span> alamat database.</p>
+          <p class="ok">Berhasil kalau Anda sudah mencatat <span class="tagn">1</span> alamat database: satu baris panjang dari <code>postgresql://</code> sampai akhir, biasanya diakhiri <code>?sslmode=require&amp;channel_binding=require</code>. Salin <b>seluruhnya</b>, termasuk bagian akhir itu; relay bisa memakainya apa adanya.</p>
         </li>
         <li>
           <h4>Pasang aplikasi HP di Cloudflare Pages</h4>
           <ol class="sub">
-            <li>Masuk ke <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a>, buka <b>Workers &amp; Pages</b> &rsaquo; <b>Create</b> &rsaquo; tab <b>Pages</b> &rsaquo; <b>Connect to Git</b>, lalu pilih repo <code>agentmon</code> milik Anda.</li>
-            <li>Di bagian pengaturan build, isi <b>Build command</b>:
+            <li>Masuk ke <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a> (daftar gratis kalau belum punya), lalu buka <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages/create/pages" target="_blank" rel="noopener">halaman pembuatan Pages</a>.
+              <p class="hint">Lewat menu biasa: <b>Workers &amp; Pages</b> &rsaquo; <b>Create</b>. Cloudflare sekarang menampilkan pilihan <b>Workers</b> lebih dulu. Itu <b>bukan</b> yang kita pakai: gulir ke bawah dan klik tautan kecil <b>Looking to deploy Pages? Get started</b>.</p>
+            </li>
+            <li>Pilih <b>Import an existing Git repository</b> &rsaquo; <b>Get started</b>, sambungkan akun GitHub bila diminta, pilih repo <code>agentmon</code> milik Anda, lalu <b>Begin setup</b>.</li>
+            <li>Biarkan <b>Production branch</b> = <code>main</code>. Di <b>Framework preset</b> pilih <b>None</b>. <b>Root directory</b> dibiarkan kosong.</li>
+            <li>Isi <b>Build command</b>:
               <div class="code"><pre><code>corepack enable &amp;&amp; pnpm install --frozen-lockfile &amp;&amp; pnpm --filter @agentmon/web build</code></pre></div>
             </li>
             <li>Isi <b>Build output directory</b>:
               <div class="code"><pre><code>packages/web/dist</code></pre></div>
             </li>
-            <li>Buka <b>Environment variables</b>, tambahkan nama <code>NODE_VERSION</code> dengan nilai <code>22</code>.</li>
+            <li>Buka <b>Environment variables (advanced)</b>, tambahkan nama <code>NODE_VERSION</code> dengan nilai <code>22</code>.</li>
             <li>Klik <b>Save and Deploy</b>, lalu tunggu sekitar 3 menit.</li>
           </ol>
           <p class="ok">Berhasil kalau alamat yang diberikan (mirip <code>https://agentmon-xxx.pages.dev</code>) membuka aplikasi AgentMon. Catat sebagai <span class="tagn">2</span> alamat aplikasi HP.</p>
+          <div class="fix">
+            <b>Build gagal dan lognya menyebut <code>corepack</code> atau <code>EACCES</code>?</b> Buka proyek Pages Anda &rsaquo; <b>Settings</b> &rsaquo; <b>Build</b> &rsaquo; <b>Build configuration</b> &rsaquo; <b>Edit</b>, ganti Build command dengan perintah di bawah, simpan, lalu di tab <b>Deployments</b> klik <b>Retry deployment</b>:
+            <div class="code"><pre><code>npm i -g pnpm@12.16.1 &amp;&amp; pnpm install --frozen-lockfile &amp;&amp; pnpm --filter @agentmon/web build</code></pre></div>
+          </div>
         </li>
         <li>
           <h4>Pasang relay di Render</h4>
@@ -359,12 +369,18 @@ sudo apt-get install -y nodejs</code></pre></div>
             <li>Klik <b>Apply</b> / <b>Deploy Blueprint</b>, lalu tunggu sampai statusnya <b>Live</b> (sekitar 5 menit).</li>
           </ol>
           <p class="ok">Berhasil kalau membuka <code>ALAMAT-RELAY/health</code> di browser menampilkan <code>{"status":"ok"}</code>. Catat alamatnya (mirip <code>https://agentmon-relay-xxx.onrender.com</code>) sebagai <span class="tagn">3</span> alamat relay.</p>
-          <p class="hint">Relay gratis &ldquo;tidur&rdquo; kalau lama tidak dipakai dan butuh sekitar 50 detik untuk bangun. Itu normal.</p>
+          <p class="hint">Relay gratis &ldquo;tidur&rdquo; kalau lama tidak dipakai dan butuh sekitar 50 detik untuk bangun. Itu normal. Tulisan <code>SECURITY WARNING: The SSL modes &hellip;</code> di log Render juga normal: koneksi ke database tetap terenkripsi.</p>
         </li>
       </ol>
 
       <!-- ===== BAGIAN C ===== -->
       <h3 class="part" id="bagian-c"><span>C</span> Pasang AgentMon di laptop</h3>
+      <div class="callout" id="sudah-pernah">
+        <p><b>Sudah pernah memasang AgentMon di laptop ini?</b> Cek dulu supaya dua instalasi tidak saling bertabrakan:</p>
+        <p>&bull; <b>Folder <code>agentmon</code> sudah ada</b> (perintah <code>git clone</code> di bawah menjawab <code>already exists</code>)? Jangan pasang ulang. Ikuti <a href="#update">Cara update</a> saja.</p>
+        <p>&bull; <b>Ingin mulai dari nol</b>, atau dulu memasang dari folder lain? Buka terminal, masuk ke folder lama itu dengan <code>cd</code>, lalu jalankan perintah di bawah. Perintah ini melepas AgentMon lama dari Claude Code, menghentikannya, mencabutnya dari relay, dan menghapus data lamanya (aturan otomatis buatan Anda tetap disimpan). Tutup terminal, hapus folder lamanya, lalu mulai dari langkah 1.</p>
+        <div class="code"><pre><code>pnpm --filter @agentmon/bridge cli uninstall --purge-data</code></pre></div>
+      </div>
       <ol class="steps">
         <li>
           <h4>Ambil kode AgentMon</h4>
@@ -375,6 +391,7 @@ cd agentmon
 pnpm install</code></pre></div>
           <p class="ok">Berhasil kalau proses berakhir tanpa tulisan merah <code>ERR</code>.</p>
           <p class="hint">Setiap kali membuka terminal baru untuk AgentMon, masuk dulu ke foldernya dengan <code>cd ~/agentmon</code>.</p>
+          <p class="hint">Kode di laptop diambil dari repo AgentMon, sedangkan relay dan aplikasi HP dari fork Anda. Itu disengaja, dan bagian <a href="#update">Cara update</a> menjaga ketiganya tetap sama versinya.</p>
         </li>
         <li>
           <h4>Daftarkan laptop ke relay</h4>
@@ -385,11 +402,17 @@ $env:AGENTMON_ADMIN_SECRET</code></pre></div>
           <div class="code" data-os="mac linux" hidden><pre><code>export AGENTMON_ADMIN_SECRET=$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")
 echo "$AGENTMON_ADMIN_SECRET"</code></pre></div>
           <p><b>2. Simpan kunci di relay.</b> Blok (sorot) 64 huruf-angka yang muncul lalu salin. Di Render, buka <code>agentmon-relay</code> &rsaquo; <b>Environment</b> &rsaquo; <b>Add Environment Variable</b>: nama <code>ADMIN_SECRET</code>, nilai = kunci tadi, lalu <b>Save</b>. Tunggu sampai status kembali <b>Live</b> (sekitar 1 menit).</p>
-          <p><b>3. Daftarkan laptop.</b> Ganti <code>ALAMAT-RELAY-ANDA</code> dengan <span class="tagn">3</span> alamat relay:</p>
-          <div class="code" data-os="win"><pre><code>$env:AGENTMON_RELAY_URL = "https://ALAMAT-RELAY-ANDA.onrender.com"
+          <p><b>3. Daftarkan laptop.</b> Tempel <span class="tagn">3</span> alamat relay Anda di kotak ini. Perintah di bawahnya langsung ikut berubah:</p>
+          <div class="addr">
+            <label for="addr-relay">Alamat relay Anda (dari Render)</label>
+            <input id="addr-relay" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://agentmon-relay-xxxx.onrender.com" data-addr="relay">
+            <p class="addr-status" data-addr-status="relay" aria-live="polite"></p>
+          </div>
+          <p class="warn-fill" data-fill-warn="relay"><b>Jangan salin dulu.</b> Perintah di bawah masih memuat tulisan contoh <code>ALAMAT-RELAY-ANDA</code> (berwarna kuning). Isi kotak di atas, atau ganti tulisan itu sendiri setelah menempel di terminal.</p>
+          <div class="code" data-os="win"><pre><code>$env:AGENTMON_RELAY_URL = "<span data-fill="relay">https://ALAMAT-RELAY-ANDA.onrender.com</span>"
 pnpm --filter @agentmon/bridge cli register --name "Laptop saya"
 Remove-Item Env:AGENTMON_ADMIN_SECRET</code></pre></div>
-          <div class="code" data-os="mac linux" hidden><pre><code>export AGENTMON_RELAY_URL="https://ALAMAT-RELAY-ANDA.onrender.com"
+          <div class="code" data-os="mac linux" hidden><pre><code>export AGENTMON_RELAY_URL="<span data-fill="relay">https://ALAMAT-RELAY-ANDA.onrender.com</span>"
 pnpm --filter @agentmon/bridge cli register --name "Laptop saya"
 unset AGENTMON_ADMIN_SECRET</code></pre></div>
           <p class="ok">Berhasil kalau muncul <code>Laptop terdaftar di &hellip;</code>. Alamat relay sudah tersimpan, jadi tidak perlu diisi lagi.</p>
@@ -397,6 +420,10 @@ unset AGENTMON_ADMIN_SECRET</code></pre></div>
             <b>Terminal sempat tertutup sebelum langkah 3?</b> Isi lagi kuncinya dengan kunci yang sama seperti di Render:
             <code data-os="win">$env:AGENTMON_ADMIN_SECRET = "KUNCI-ANDA"</code><code data-os="mac linux" hidden>export AGENTMON_ADMIN_SECRET="KUNCI-ANDA"</code>.
             Jangan menempel kunci ini di chat, email, atau media sosial.
+          </div>
+          <div class="fix">
+            <b>Muncul &ldquo;tidak terlihat seperti relay AgentMon&rdquo;?</b> Alamat relay salah ketik. Salin ulang dari Render: buka <code>agentmon-relay</code>, alamatnya ada di bawah nama layanan. Cara cek: buka <code>alamat-itu/health</code> di browser, harus tampil <code>{"status":"ok"}</code>.<br>
+            <b>Muncul &ldquo;Relay tidak membuka pendaftaran laptop&rdquo;?</b> <code>ADMIN_SECRET</code> belum tersimpan di Render, atau Render belum selesai memulai ulang. Tunggu sampai statusnya <b>Live</b>, lalu jalankan lagi baris <code>pnpm &hellip; register</code>.
           </div>
         </li>
         <li>
@@ -411,6 +438,11 @@ unset AGENTMON_ADMIN_SECRET</code></pre></div>
           <div class="code"><pre><code>pnpm --filter @agentmon/bridge cli autostart install --hold
 pnpm --filter @agentmon/bridge cli status</code></pre></div>
           <p class="ok">Berhasil kalau status menampilkan <code>Daemon: berjalan</code> dan <code>Relay: tersambung</code>. Tulisan &ldquo;tidak ada HP yang online&rdquo; itu wajar, karena HP baru dipasangkan di Bab 5.</p>
+          <div class="fix" data-os="win">
+            <b>Muncul &ldquo;wscript.exe tidak ditemukan&rdquo;?</b> Penyalaan otomatis di Windows memakai VBScript, dan Microsoft sedang mematikan VBScript sedikit demi sedikit di Windows versi baru. Sementara itu, nyalakan AgentMon sendiri di jendela PowerShell <b>terpisah</b> (masuk dulu ke folder dengan <code>cd ~/agentmon</code>) lalu biarkan jendela itu terbuka. Ulangi setiap kali laptop baru dinyalakan:
+            <div class="code"><pre><code>$env:AGENTMON_HOLD = "1"
+pnpm --filter @agentmon/bridge daemon</code></pre></div>
+          </div>
         </li>
         <li>
           <h4>Siapkan notifikasi HP <small>(disarankan)</small></h4>
@@ -434,15 +466,22 @@ pnpm --filter @agentmon/bridge cli status</code></pre></div>
         <div class="pair-step">
           <span class="big-n">1</span>
           <h3>Tampilkan QR di laptop</h3>
-          <p>Di terminal (folder <code>agentmon</code>), ganti <code>ALAMAT-APLIKASI-ANDA</code> dengan <span class="tagn">2</span> alamat aplikasi HP:</p>
+          <p>Tempel <span class="tagn">2</span> alamat aplikasi HP di kotak ini, lalu jalankan perintahnya di terminal (folder <code>agentmon</code>):</p>
+          <div class="addr">
+            <label for="addr-app">Alamat aplikasi HP Anda (dari Cloudflare)</label>
+            <input id="addr-app" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://agentmon-xxxx.pages.dev" data-addr="app">
+            <p class="addr-status" data-addr-status="app" aria-live="polite"></p>
+          </div>
+          <p class="warn-fill" data-fill-warn="app"><b>Jangan salin dulu.</b> Perintah di bawah masih memuat tulisan contoh <code>ALAMAT-APLIKASI-ANDA</code>. Isi kotak di atas dulu.</p>
           <div class="code" data-os="win">
-            <pre><code>$env:AGENTMON_APP_URL = "https://ALAMAT-APLIKASI-ANDA.pages.dev"
+            <pre><code>$env:AGENTMON_APP_URL = "<span data-fill="app">https://ALAMAT-APLIKASI-ANDA.pages.dev</span>"
 pnpm --filter @agentmon/bridge cli pair</code></pre>
           </div>
           <div class="code" data-os="mac linux" hidden>
-            <pre><code>export AGENTMON_APP_URL="https://ALAMAT-APLIKASI-ANDA.pages.dev"
+            <pre><code>export AGENTMON_APP_URL="<span data-fill="app">https://ALAMAT-APLIKASI-ANDA.pages.dev</span>"
 pnpm --filter @agentmon/bridge cli pair</code></pre>
           </div>
+          <p class="hint">Laptop akan menampilkan <b>sidik jari</b> 6 angka dan bertanya <code>Pasangkan &hellip;? (y/N)</code>. Cocokkan dengan angka di layar HP. Kalau sama persis, ketik <kbd>y</kbd> lalu <kbd>Enter</kbd>.</p>
           <p class="hint">QR hanya berlaku beberapa menit. Kalau kedaluwarsa, jalankan lagi perintah <code>pair</code>.</p>
         </div>
         <div class="pair-step">
@@ -506,11 +545,51 @@ pnpm --filter @agentmon/bridge cli pair</code></pre>
             <dt><code>cli pause</code> / <code>cli resume</code></dt><dd>Berhenti / mulai lagi menahan aksi.</dd>
             <dt><code>cli devices</code></dt><dd>Lihat HP yang terpasang.</dd>
             <dt><code>cli revoke &lt;nomor&gt;</code></dt><dd>Cabut HP yang hilang.</dd>
-            <dt><code>cli uninstall</code></dt><dd>Copot semuanya: hook, autostart, data.</dd>
+            <dt><code>cli restart</code></dt><dd>Mulai ulang AgentMon (dipakai setelah update).</dd>
+            <dt><code>cli uninstall</code></dt><dd>Copot hook dan autostart, hentikan AgentMon, cabut dari relay. Data di laptop (folder <code>~/.agentmon</code>) tetap disimpan, kecuali Anda menambahkan <code>--purge-data</code>.</dd>
+            <dt><code>cli help</code></dt><dd>Daftar semua perintah.</dd>
           </dl>
           <p class="hint">Semua perintah diawali <code>pnpm --filter @agentmon/bridge</code>.</p>
         </div>
       </div>
+    </section>
+
+    <!-- UPDATE -->
+    <section class="section" id="update">
+      <div class="section-head">
+        <p class="kicker">Bab 7</p>
+        <h2>Cara update ke versi terbaru</h2>
+        <p class="section-sub">AgentMon terdiri dari tiga bagian: relay (Render) dan aplikasi HP (Cloudflare) yang dibangun dari <b>fork</b> Anda, serta program di laptop yang diambil dari repo AgentMon. Ketiganya harus versi yang sama. Kalau tidak, misalnya laptop baru tetapi relay lama, pairing atau notifikasi bisa gagal. Jadi selalu update ketiganya, dengan urutan ini:</p>
+      </div>
+      <ol class="update-steps">
+        <li>
+          <h3>1. Perbarui fork Anda di GitHub</h3>
+          <p>Buka <code>github.com/NAMA-ANDA/agentmon</code> (fork Anda dari Bab B). Di atas daftar berkas, klik <b>Sync fork</b> &rsaquo; <b>Update branch</b>. Kalau tertulis <em>This branch is not behind</em>, berarti fork sudah terbaru.</p>
+          <p>Render dan Cloudflare melihat perubahan itu lalu memasang ulang relay dan aplikasi HP <b>sendiri</b>. Tunggu sekitar 5 menit.</p>
+          <p class="ok">Berhasil kalau di Render, <code>agentmon-relay</code> kembali <b>Live</b>, dan di Cloudflare, deployment terbaru proyek Pages Anda berstatus <b>Success</b>.</p>
+        </li>
+        <li>
+          <h3>2. Perbarui program di laptop</h3>
+          <div class="code"><pre><code>cd ~/agentmon
+git pull
+pnpm install</code></pre></div>
+          <p class="ok">Berhasil kalau tidak ada tulisan merah <code>ERR</code>. <code>Already up to date.</code> berarti laptop sudah terbaru.</p>
+        </li>
+        <li>
+          <h3>3. Mulai ulang AgentMon</h3>
+          <p class="what">AgentMon yang sedang berjalan masih memakai versi lama sampai dimulai ulang. Perintah kedua memasang ulang &ldquo;kabel&rdquo; ke Claude Code (aman diulang, pengaturan Anda tetap).</p>
+          <div class="code"><pre><code>pnpm --filter @agentmon/bridge cli restart
+pnpm --filter @agentmon/bridge cli setup --no-pair
+pnpm --filter @agentmon/bridge cli status</code></pre></div>
+          <p class="ok">Berhasil kalau muncul <code>Daemon menyala lagi</code>, lalu status menampilkan <code>Daemon: berjalan</code> dan <code>Relay: tersambung</code>. Setelah itu tutup dan buka lagi Claude Code.</p>
+          <p class="hint">Muncul &ldquo;Autostart belum dipasang&rdquo;? Jalankan perintah yang disarankan di layar (<code>cli autostart install --hold</code>).</p>
+        </li>
+        <li>
+          <h3>4. Buka ulang aplikasi di HP</h3>
+          <p>Tutup aplikasi AgentMon di HP sepenuhnya (geser dari daftar aplikasi yang terbuka), lalu buka lagi dari ikon di layar utama supaya memakai versi baru.</p>
+          <p class="ok">Berhasil kalau laptop Anda tampil <b>Online</b> di aplikasi.</p>
+        </li>
+      </ol>
     </section>
 
     <!-- BATASAN -->
