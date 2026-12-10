@@ -499,7 +499,9 @@ export async function runSetup(options: SetupOptions): Promise<number> {
     // Daemon versi lama tidak mengenal token hook: semua hook ditolak (401) dan pemantauan berhenti tanpa terlihat.
     const hookToken = options.dryRun ? undefined : readExistingToken(options.home);
     if (hookToken && (await (options.probeHook ?? probeHookStatus)(port, hookToken)) === 401) {
-      out("PERINGATAN: daemon yang berjalan masih versi lama dan menolak token hook, jadi hook tidak akan bekerja. Mulai ulang daemon (hentikan lalu nyalakan lagi).");
+      out("PERINGATAN: daemon yang berjalan menolak token hook (daemon versi lama, atau milik instalasi AgentMon lain), jadi hook tidak akan bekerja.");
+      out("  Mulai ulang daemon dengan: pnpm --filter @agentmon/bridge cli restart");
+      out("  Bila ditolak, daemon itu milik instalasi lain: copot dulu instalasi lama itu (cli uninstall di foldernya), atau mulai ulang laptop.");
     }
   }
   else {

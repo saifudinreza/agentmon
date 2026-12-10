@@ -21,6 +21,7 @@ import { isHeaderSafeSecret, MachineRegisterResponseSchema, sanitizeForTerminal 
 import { loadOrCreateMachineId, paths } from "./home";
 import { loadRelayConfig, saveRelayConfig } from "./relay-config";
 import { isLoopbackHost } from "./relay-client";
+import { findPlaceholder } from "./placeholder";
 
 export type RegisterOptions = {
   /** Alamat dasar relay, misalnya https://relay.contoh.com */
@@ -69,6 +70,17 @@ export function defaultMachineName(hostname: string): string {
 export async function runRegister(options: RegisterOptions): Promise<number> {
   const { out, err } = options;
   const http = options.fetch ?? fetch;
+
+  const placeholder = findPlaceholder(options.relayUrl);
+  if (placeholder) {
+    err(`Alamat relay masih berisi tulisan contoh "${placeholder}" dari tutorial: ${options.relayUrl}`);
+    err("Ganti dengan alamat relay Anda sendiri dari dashboard Render (mirip https://agentmon-relay-abcd.onrender.com), lalu jalankan lagi.");
+    return 2;
+  }
+  if (findPlaceholder(options.adminSecret)) {
+    err("AGENTMON_ADMIN_SECRET masih berisi tulisan contoh (KUNCI-ANDA). Isi dengan kunci 64 huruf-angka yang sama dengan ADMIN_SECRET di Render.");
+    return 2;
+  }
 
   let url: URL;
   try {
@@ -120,8 +132,9 @@ export async function runRegister(options: RegisterOptions): Promise<number> {
 
   // Membangunkan relay dulu. Respons HTTP apa pun (termasuk 404) berarti relay sudah bangun; yang gagal hanya jaringan.
   const notice = setTimeout(() => out("Relay sedang bangun (relay gratis bisa butuh sekitar satu menit)…"), WAKE_NOTICE_AFTER_MS);
+  let healthStatus: number;
   try {
-    await http(`${base}/health`, { signal: AbortSignal.timeout(WAKE_TIMEOUT_MS) });
+    healthStatus = (await http(`${base}/health`, { signal: AbortSignal.timeout(WAKE_TIMEOUT_MS) })).status;
   } catch {
     err(`Relay tidak terjangkau di ${base}. Periksa alamatnya dan koneksi internet, lalu coba lagi.`);
     return 1;
@@ -153,11 +166,18 @@ export async function runRegister(options: RegisterOptions): Promise<number> {
         err("Relay menolak rahasia admin (AGENTMON_ADMIN_SECRET tidak sama dengan ADMIN_SECRET di relay).");
         break;
       case 404:
-        err(
-          reason === "not-found"
-            ? "Nomor laptop ini belum terdaftar di relay, jadi tidak ada token yang bisa diganti. Jalankan tanpa --rotate."
-            : "Relay tidak membuka pendaftaran laptop: ADMIN_SECRET belum diisi di relay, atau versi relay terlalu lama.",
-        );
+        if (reason === "not-found") err("Nomor laptop ini belum terdaftar di relay, jadi tidak ada token yang bisa diganti. Jalankan tanpa --rotate.");
+        else if (healthStatus !== 200) {
+          // Relay AgentMon selalu menjawab /health dengan 200. Alamat yang salah ketik (subdomain onrender.com yang tidak ada dijawab
+          // 404 oleh Render) jangan sampai dikira masalah ADMIN_SECRET.
+          err(`Alamat ${url.host} tidak terlihat seperti relay AgentMon: ${base}/health menjawab ${healthStatus}, bukan {"status":"ok"}.`);
+          err("Periksa alamatnya: salin dari dashboard Render (layanan agentmon-relay, tautan di bawah namanya). Bila relay baru saja di-deploy ulang, tunggu sampai statusnya Live.");
+        } else {
+          err("Relay tidak membuka pendaftaran laptop. Penyebab paling umum:");
+          err("  - variabel ADMIN_SECRET belum ditambahkan di Render (agentmon-relay > Environment), atau");
+          err("  - sudah ditambahkan, tetapi Render belum selesai memulai ulang relay: tunggu status Live (sekitar 1 menit), lalu coba lagi.");
+          err("  Bila keduanya sudah benar, relay Anda mungkin versi lama: lihat bagian \"Cara update\" di tutorial.");
+        }
         break;
       case 409:
         err("Nomor laptop ini sudah terdaftar di relay. Bila token hilang atau bocor, jalankan lagi dengan --rotate.");

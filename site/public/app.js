@@ -36,6 +36,55 @@
   }
   const id = visitorId();
 
+  // ---------- Isian alamat (relay dan aplikasi HP) ----------
+  // Pengguna menempel alamatnya SEKALI; semua perintah yang memuat ALAMAT-... langsung diganti, jadi tidak ada yang lupa diganti.
+  // Alamat itu bukan rahasia, tetapi hanya disimpan di browser ini (localStorage) dan tidak dikirim ke mana pun.
+  const ADDR = {
+    relay: { key: "agentmon-addr-relay", example: "https://ALAMAT-RELAY-ANDA.onrender.com", hint: "onrender.com" },
+    app: { key: "agentmon-addr-app", example: "https://ALAMAT-APLIKASI-ANDA.pages.dev", hint: "pages.dev" },
+  };
+  function cleanAddr(raw) {
+    const text = raw.trim().replace(/\/+$/, "");
+    if (!text) return { value: "" };
+    if (/ALAMAT-/i.test(text)) return { error: "Itu masih alamat contoh. Tempel alamat Anda sendiri dari catatan." };
+    let url;
+    try { url = new URL(text); } catch { return { error: "Belum terbaca sebagai alamat. Tempel lengkap, diawali https://" }; }
+    if (url.protocol !== "https:") return { error: "Alamat harus diawali https://" };
+    if (url.pathname !== "/" || url.search || url.hash) return { error: `Cukup alamat dasarnya saja, tanpa /health atau garis miring di belakang, misalnya https://${url.host}` };
+    return { value: url.origin };
+  }
+  function applyAddr(kind, value) {
+    document.querySelectorAll(`[data-fill="${kind}"]`).forEach((el) => {
+      el.textContent = value || ADDR[kind].example;
+      el.classList.toggle("filled", Boolean(value));
+    });
+    document.querySelectorAll(`[data-fill-warn="${kind}"]`).forEach((el) => { el.hidden = Boolean(value); });
+  }
+  Object.keys(ADDR).forEach((kind) => {
+    let saved = "";
+    try { saved = localStorage.getItem(ADDR[kind].key) || ""; } catch { /* mode privat */ }
+    const inputs = document.querySelectorAll(`[data-addr="${kind}"]`);
+    const setStatus = (msg, state) => {
+      document.querySelectorAll(`[data-addr-status="${kind}"]`).forEach((el) => {
+        el.textContent = msg;
+        el.className = `addr-status${state ? ` is-${state}` : ""}`;
+      });
+    };
+    const update = (raw, fromInput) => {
+      const r = cleanAddr(raw);
+      if (r.error) { applyAddr(kind, ""); setStatus(r.error, "bad"); return; }
+      applyAddr(kind, r.value);
+      if (r.value) setStatus("Siap. Perintah di bawah sudah memakai alamat ini, tinggal Salin.", "ok");
+      else setStatus(`Belum diisi. Contoh bentuknya: https://nama-anda.${ADDR[kind].hint}`, "");
+      try { if (fromInput) localStorage.setItem(ADDR[kind].key, r.value || ""); } catch { /* mode privat */ }
+      // Semua kotak isian jenis yang sama ikut terisi (alamat aplikasi HP dipakai di beberapa langkah).
+      inputs.forEach((i) => { if (!fromInput || i !== fromInput) i.value = r.value || i.value; });
+    };
+    inputs.forEach((input) => input.addEventListener("input", () => update(input.value, input)));
+    if (saved) inputs.forEach((i) => { i.value = saved; });
+    update(saved, null);
+  });
+
   // ---------- Tombol salin ----------
   document.querySelectorAll(".code").forEach((box) => {
     const btn = document.createElement("button");
@@ -46,9 +95,11 @@
       const text = box.querySelector("code").innerText.trim();
       try {
         await navigator.clipboard.writeText(text);
-        btn.textContent = "Tersalin!";
-        btn.classList.add("done");
-        setTimeout(() => { btn.textContent = "Salin"; btn.classList.remove("done"); }, 1600);
+        // Perintah yang masih memuat ALAMAT-... pasti gagal: ingatkan langsung di tombolnya.
+        const unfilled = box.querySelector("[data-fill]:not(.filled)");
+        btn.textContent = unfilled ? "Ganti ALAMAT dulu!" : "Tersalin!";
+        btn.classList.add(unfilled ? "warn" : "done");
+        setTimeout(() => { btn.textContent = "Salin"; btn.classList.remove("done", "warn"); }, unfilled ? 4000 : 1600);
       } catch {
         btn.textContent = "Gagal";
       }

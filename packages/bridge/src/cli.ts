@@ -36,8 +36,9 @@ import { runPolicy } from "./policy/cli";
 import { runRegister } from "./register";
 import { runTelegram } from "./telegram/cli";
 import { toWebSocketUrl } from "./relay-client";
-import { runSetup } from "./setup";
-import { runUninstall, type UninstallOptions } from "./uninstall";
+import { isPortOpen, runSetup } from "./setup";
+import { defaultStopDaemon, runUninstall, type UninstallOptions } from "./uninstall";
+import { findPlaceholder } from "./placeholder";
 import { resolveRelayConfig } from "./relay-config";
 
 // Bekal yang bisa diganti di test: lingkungan, tempat menulis keluaran.
@@ -55,6 +56,17 @@ export type CliDeps = {
   uninstall?: Partial<Pick<UninstallOptions, "fetch" | "git" | "stopDaemon" | "portOpen" | "autostart" | "waitMs" | "now">>;
   // Hanya diisi test: sistem operasi, exec, dan pemeriksa port palsu untuk perintah `autostart`.
   autostart?: Partial<Pick<AutostartOptions, "platform" | "exec" | "portOpen" | "spawnDetached" | "homeDir" | "launch" | "startWaitMs">>;
+  // Hanya diisi test, untuk perintah `restart` (pemeriksa port, penghenti daemon, dan batas tunggu palsu).
+  restart?: { portOpen?: (port: number) => Promise<boolean>; stopDaemon?: (port: number, token: string) => Promise<boolean>; stopWaitMs?: number; startWaitMs?: number };
+};
+
+const waitFor = async (check: () => Promise<boolean>, timeoutMs: number): Promise<boolean> => {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    if (await check()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise<void>((done) => setTimeout(done, Math.min(500, Math.max(10, timeoutMs / 20))));
+  }
 };
 
 type Reply = { status: number; body: unknown };
@@ -100,6 +112,7 @@ const USAGE = [
   "  status                    lihat keadaan daemon",
   "  pause                     jeda penahanan aksi",
   "  resume                    lanjutkan penahanan",
+  "  restart                   mulai ulang daemon (setelah update: git pull lalu pnpm install)",
   "  approve [id] [komentar]   setujui permintaan (butuh daemon dengan AGENTMON_LOCAL_APPROVE=1)",
   "  deny [id] [komentar]      tolak permintaan, dengan komentar untuk agent",
   "  ui                        cetak alamat halaman web lokal (alat pengembangan)",
@@ -125,9 +138,15 @@ const USAGE = [
 /** Menjalankan satu perintah. Mengembalikan kode keluar (0 = berhasil). */
 export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
   const [command, ...rest] = argv;
-  if (!command || !["status", "pause", "resume", "approve", "deny", "ui", "pair", "devices", "revoke", "register", "policy", "setup", "autostart", "uninstall", "ai-summary", "second-opinion", "telegram"].includes(command)) {
+  // Meminta bantuan bukan galat: kode keluar 0, supaya pnpm tidak menambahkan baris merah ERR_PNPM_... yang membuat pemula mengira ada yang rusak.
+  if (!command || command === "help" || command === "--help" || command === "-h") {
+    deps.out(USAGE);
+    return 0;
+  }
+  if (!["status", "pause", "resume", "restart", "approve", "deny", "ui", "pair", "devices", "revoke", "register", "policy", "setup", "autostart", "uninstall", "ai-summary", "second-opinion", "telegram"].includes(command)) {
+    deps.err(`Perintah tidak dikenal: ${command}`);
     deps.err(USAGE);
-    return command ? 2 : 0;
+    return 2;
   }
   const home = deps.env.AGENTMON_HOME ?? agentmonHome();
 
@@ -386,6 +405,12 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
       deps.err("  AGENTMON_APP_URL       alamat aplikasi HP (PWA)");
       return 1;
     }
+    const placeholder = findPlaceholder(deps.env.AGENTMON_APP_URL);
+    if (placeholder) {
+      deps.err(`AGENTMON_APP_URL masih berisi tulisan contoh "${placeholder}" dari tutorial: ${deps.env.AGENTMON_APP_URL}`);
+      deps.err("Ganti dengan alamat aplikasi HP Anda dari Cloudflare Pages (mirip https://agentmon-abcd.pages.dev), lalu jalankan lagi.");
+      return 2;
+    }
     return runPair({
       relayUrl: relayConfig.relayUrl,
       machineToken: relayConfig.token,
@@ -444,7 +469,7 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
       else deps.out(`Aturan otomatis: ${policy.rules} aturan (${policy.allow} izinkan)`);
     }
     const relay = status.relay;
-    if (!relay) deps.out("Relay: tidak dilaporkan (daemon versi lama: mulai ulang daemon)");
+    if (!relay) deps.out("Relay: tidak dilaporkan (daemon versi lama: jalankan `cli restart`)");
     else if (relay.state === "off") deps.out("Relay: tidak dipakai (daftarkan laptop ini dengan `register`)");
     else if (relay.state === "ready") deps.out(`Relay: tersambung${relay.phoneReachable ? ", ada HP yang online" : ", tetapi tidak ada HP yang online"}`);
     else if (relay.state === "connecting") deps.out("Relay: menyambung...");
@@ -478,6 +503,43 @@ export async function runCli(argv: string[], deps: CliDeps): Promise<number> {
     deps.err("  Agar daemon menyala sendiri setiap kali Anda masuk ke laptop: pnpm --filter @agentmon/bridge cli autostart install");
     return 1;
   };
+
+  // `restart`: daemon membaca kodenya sekali saat menyala, jadi setelah `git pull` + `pnpm install` daemon lama harus dihentikan.
+  // Autostart (Windows, macOS, Linux) menyalakannya lagi sendiri dengan kode yang baru; tanpa autostart, pengguna diberi tahu caranya.
+  if (command === "restart") {
+    const portOpen = deps.restart?.portOpen ?? isPortOpen;
+    const stopDaemon = deps.restart?.stopDaemon ?? defaultStopDaemon;
+    const startCommand = "pnpm --filter @agentmon/bridge cli autostart install --hold";
+    if (!(await portOpen(port))) {
+      deps.err(`Daemon tidak sedang berjalan di 127.0.0.1:${port}, jadi tidak ada yang perlu dimulai ulang.`);
+      deps.err(`  Nyalakan (dan buat menyala otomatis tiap masuk laptop) dengan: ${startCommand}`);
+      return 1;
+    }
+    if (!(await stopDaemon(port, token))) {
+      deps.err("Daemon yang berjalan tidak mau dihentikan dari sini (mungkin milik instalasi AgentMon lain, atau versi lama tanpa perintah berhenti).");
+      deps.err("  Hentikan manual: tutup jendela terminal tempat daemon berjalan, atau mulai ulang laptop. Lalu jalankan:");
+      deps.err(`  ${startCommand}`);
+      return 1;
+    }
+    deps.out("Daemon lama diminta berhenti...");
+    if (!(await waitFor(async () => !(await portOpen(port)), deps.restart?.stopWaitMs ?? 10_000))) {
+      deps.err(`Daemon belum berhenti setelah 10 detik. Periksa ${paths(home).log}, atau mulai ulang laptop.`);
+      return 1;
+    }
+    const auto = await (deps.autostartStatus ?? (() => autostartStatus({ env: deps.env, out: deps.out, err: deps.err, dataDir: resolve(home) })))();
+    if (!auto.enabled) {
+      deps.out("Daemon sudah berhenti. Autostart belum dipasang, jadi nyalakan lagi dengan:");
+      deps.out(`  ${startCommand}`);
+      return 0;
+    }
+    deps.out("Menunggu autostart menyalakannya lagi dengan kode terbaru (biasanya beberapa detik, paling lama sekitar 40 detik)...");
+    if (!(await waitFor(() => portOpen(port), deps.restart?.startWaitMs ?? 60_000))) {
+      deps.err(`Daemon belum menyala lagi setelah 60 detik. Periksa ${paths(home).log}, lalu jalankan: ${startCommand}`);
+      return 1;
+    }
+    deps.out(`Daemon menyala lagi di 127.0.0.1:${port}. Cek dengan: pnpm --filter @agentmon/bridge cli status`);
+    return 0;
+  }
 
   if (command === "ui") {
     // Kredensial ditaruh di FRAGMEN alamat (setelah #): fragmen tidak pernah dikirim ke server dan
