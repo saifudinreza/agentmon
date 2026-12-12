@@ -131,13 +131,15 @@ Penangan hook Claude Code (`adapters/claude-code-handler.ts`) menahan aksi lewat
 
 | Hook | Ditahan | Alasan |
 |---|---|---|
-| `PreToolUse` | Alat pengubah berkas: `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | `allow` di sini melewati prompt Claude, jadi tidak ada prompt izin kedua (FR-20) |
-| `PreToolUse`, mode selain `default` | `Bash`, `PowerShell`, `Monitor` yang **bukan hanya-baca** | Di `acceptEdits`, `auto`, dan sejenisnya Claude Code bisa menjalankan perintah tanpa bertanya (issue #144, lihat di bawah) |
+| `PreToolUse` (kecuali mode `bypassPermissions`, `auto`, `dontAsk`) | Alat pengubah berkas: `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | `allow` di sini melewati prompt Claude, jadi tidak ada prompt izin kedua (FR-20) |
+| `PreToolUse`, mode `acceptEdits`, `plan`, atau belum dikenal | `Bash`, `PowerShell`, `Monitor` yang **bukan hanya-baca** | Di mode itu Claude Code bisa menjalankan perintah tanpa bertanya (issue #144, lihat di bawah) |
 | `PermissionRequest` | Semua alat, termasuk `Bash` dan `PowerShell` | Hook ini hanya muncul bila Claude memang akan bertanya (FR-21) |
 | `PreToolUse` untuk alat baca-saja (`Read`, `Glob`, `Grep`, ...) | Tidak | Tidak mengubah apa pun |
-| Mode `bypassPermissions` | Tidak, hanya dipantau | Pengguna memilih agent berjalan tanpa izin (keputusan PRD §18) |
+| `PreToolUse` di mode `bypassPermissions`, `auto`, `dontAsk` | Tidak, hanya dipantau (timeline dan checkpoint tetap jalan) | Pengguna memilih "jangan tanya saya" di terminal; Claude Code yang memutuskan (PRD §18). Di `auto`/`dontAsk` aturan `policy.json` Anda tetap berlaku: tolak dijawab `deny`, tanya naik ke HP ([policy.md](policy.md), #150) |
+| `PermissionRequest` di mode `auto` | Ya, dikirim ke HP | Claude Code sendiri memutuskan perlu bertanya ke pengguna. Bila HP tidak menjawab, prompt terminal muncul setelah waktu habis; `pause` untuk menjawab di terminal |
+| Mode `bypassPermissions` dan `dontAsk` | `PermissionRequest` tidak ditahan | `bypassPermissions` tidak pernah bertanya; di `dontAsk` persetujuan dari HP akan menjadi `allow`, padahal pengguna memilih menolak yang tidak diizinkan aturan |
 
-**Perintah shell di mode yang jarang bertanya (#144).** Di mode `acceptEdits`, `auto`, `plan`, `dontAsk`, dan mode yang belum dikenal, setiap perintah shell ditahan **kecuali** yang ada di daftar hanya-baca (`risk/read-only.ts`) atau diizinkan aturan `policy.json` Anda. Mode `default` tidak berubah, dan `bypassPermissions` tetap hanya dipantau. Sebelum perintah yang bukan hanya-baca (termasuk di `bypassPermissions`), checkpoint dibuat supaya bisa dikembalikan dari HP.
+**Perintah shell di mode yang jarang bertanya (#144).** Di mode `acceptEdits`, `plan`, dan mode yang belum dikenal, setiap perintah shell ditahan **kecuali** yang ada di daftar hanya-baca (`risk/read-only.ts`) atau diizinkan aturan `policy.json` Anda. Mode `default` tidak berubah, dan `bypassPermissions`, `auto`, `dontAsk` hanya dipantau. Sebelum perintah yang bukan hanya-baca (termasuk di `bypassPermissions`), checkpoint dibuat supaya bisa dikembalikan dari HP.
 
 Yang dianggap hanya-baca:
 - `ls`, `dir`, `pwd`, `cat`, `head`, `tail`, `wc`, `grep`, `stat`, `du`, `df`, `which`, `whoami`, `uname`, `basename`, `dirname`, `realpath`, `readlink`, `cmp`, `echo`; di PowerShell juga `Get-ChildItem`, `Get-Content`, `Get-Item`, `Get-Location`, `Select-String`, `Test-Path`, `Resolve-Path`, `Get-FileHash` dan nama pendeknya.
