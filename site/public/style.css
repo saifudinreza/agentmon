@@ -21,7 +21,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+html { overflow-x: clip; scroll-behavior: smooth; scroll-padding-top: 5rem; }
 body {
   margin: 0;
   background: var(--bg);
@@ -244,7 +244,7 @@ mark { background: var(--yellow); color: var(--ink); padding: 0 0.15em; box-deco
 
 .code { position: relative; margin: 0 0 0.8rem; }
 /* Anak grid default-nya min-width:auto, sehingga baris kode panjang melebarkan halaman di HP. */
-.steps > li, .pair-step, .download > div, .usage > *, .hero > * { min-width: 0; }
+.steps > li, .update-steps > li, .pair-step, .download > div, .usage > *, .hero > * { min-width: 0; }
 .code pre { margin: 0; padding: 1rem 5.5rem 1rem 1.1rem; background: var(--ink); color: #f1f0ea; border-radius: var(--radius); overflow-x: auto; box-shadow: 4px 4px 0 var(--yellow); }
 .code pre code { background: none; padding: 0; color: inherit; font-size: 0.9rem; line-height: 1.65; }
 .copy {
@@ -358,8 +358,8 @@ kbd { font: 700 0.85em var(--mono); padding: 0.05em 0.45em; background: var(--su
 .tagn { display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; font-size: 0.85em; font-weight: 800; background: var(--yellow); border: 2px solid var(--ink); border-radius: 50%; vertical-align: 0.05em; }
 .fake-btn { font-weight: 800; font-size: 0.85em; padding: 0.05em 0.5em; background: var(--yellow); border: 2px solid var(--ink); border-radius: 0.3rem; }
 .steps .sub > li { min-width: 0; }
-.steps, .pair, .glossary { overflow-wrap: anywhere; }
-.steps pre, .pair pre { overflow-wrap: normal; }
+.steps, .update-steps, .pair, .glossary { overflow-wrap: anywhere; }
+.steps pre, .update-steps pre, .pair pre { overflow-wrap: normal; }
 
 /* Isian alamat: pengguna menempel alamatnya sekali, perintah di bawahnya langsung memakai alamat itu. */
 .addr { background: var(--surface); border: 3px solid var(--ink); border-radius: var(--radius); padding: 0.8rem 1rem; margin: 0.6rem 0 0.8rem; box-shadow: var(--shadow-sm); }
