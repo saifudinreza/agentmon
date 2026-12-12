@@ -70,7 +70,7 @@ function RelayDevices({ entry }: { entry: RelayEntry }) {
   })();
 
   return (
-    <section aria-label={t("devices.via", { host })} className="rounded-2xl border border-line bg-surface p-4">
+    <section aria-label={t("devices.via", { host })} className="panel p-4">
       <p className="text-xs text-muted">{t("home.machine.via", { host })}</p>
       {message && (
         <p role="status" className={`mt-2 rounded-lg px-3 py-2 text-sm ${message.bad ? "bg-warn-bg text-danger" : "bg-bg"}`}>
@@ -147,11 +147,11 @@ export function DevicesScreen({ focusHeading = false }: { focusHeading?: boolean
       <Link to="/" className="back-link">
         {t("approval.back")}
       </Link>
-      <Heading focus={focusHeading} className="text-xl font-semibold">
+      <Heading focus={focusHeading} className="text-2xl leading-tight">
         {t("devices.title")}
       </Heading>
       <p className="text-sm text-muted">{t("devices.body")}</p>
-      {entries.length === 0 ? <p className="rounded-2xl border border-line bg-surface p-6 text-center text-muted">{t("devices.none")}</p> : entries.map((entry) => <RelayDevices key={entry.pairing.relayUrl} entry={entry} />)}
+      {entries.length === 0 ? <p className="panel p-6 text-center text-muted">{t("devices.none")}</p> : entries.map((entry) => <RelayDevices key={entry.pairing.relayUrl} entry={entry} />)}
     </div>
   );
 }

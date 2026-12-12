@@ -156,7 +156,7 @@ export function HunkReview({
   const rangeOf = (h: Hunk) => (h.oldLines === 0 ? t("hunk.range.after", { line: h.oldStart }) : t("hunk.range", { from: h.oldStart, to: h.oldStart + h.oldLines - 1 }));
 
   return (
-    <section aria-label={t("hunk.title")} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+    <section aria-label={t("hunk.title")} className="flex flex-col gap-3 panel p-4">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-lg font-semibold">{t("hunk.title")}</h3>
         <button type="button" onClick={onClose} className="min-h-11 px-2 text-sm text-muted underline">

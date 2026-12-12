@@ -34,19 +34,11 @@ function Shell() {
     <div className="flex min-h-dvh flex-col bg-bg text-fg pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <header className="sticky top-0 z-20 border-b-2 border-line bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex min-h-14 w-full max-w-xl items-center justify-between gap-3 px-4 py-1.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {/* Tanda aplikasi: robot penjaga di layar HP (sama dengan ikon aplikasi). Hiasan, jadi disembunyikan dari pembaca layar. */}
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7 shrink-0 text-accent">
-              <rect x="1.5" y="1.5" width="21" height="21" rx="7" fill="currentColor" opacity=".16" />
-              <rect x="6.6" y="3.6" width="10.8" height="16.8" rx="2.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M12 9.4V7.6" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
-              <circle cx="12" cy="7" r="0.95" fill="var(--c-signal)" />
-              <rect x="8.7" y="9.4" width="6.6" height="5.4" rx="1.6" fill="currentColor" />
-              <circle cx="10.75" cy="12" r="0.85" fill="var(--c-signal)" />
-              <circle cx="13.25" cy="12" r="0.85" fill="var(--c-signal)" />
-            </svg>
-            <div className="flex min-w-0 flex-col">
-              <h1 className="text-[1.0625rem] leading-tight">{t("app.name")}</h1>
+          <div className="flex min-w-0 items-center gap-3">
+            {/* Tanda aplikasi: maskot robot yang sama dengan ikon di layar utama HP. Hiasan, jadi alt kosong. */}
+            <img src="/icons/icon-192.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded-[0.6rem] border-2 border-line bg-surface" />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h1 className="text-lg leading-none">{t("app.name")}</h1>
               <ConnectionChip />
             </div>
           </div>

@@ -137,7 +137,7 @@ export function ApprovalScreen({ machineId, approvalId, focusHeading = false }: 
     return (
       <div className="flex flex-col gap-4">
         <BackLink />
-        <p role="alert" className="rounded-2xl border border-line bg-surface p-6 text-center text-muted">
+        <p role="alert" className="panel p-6 text-center text-muted">
           {t("approval.notFound")}
         </p>
       </div>
@@ -157,7 +157,7 @@ function BackLink() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-4">
+    <section className="panel p-4">
       <h3 className="text-sm font-bold text-muted">{title}</h3>
       <div className="mt-2.5">{children}</div>
     </section>
@@ -320,7 +320,7 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
     return (
       <div className="flex flex-col gap-4">
         <BackLink />
-        <p role="alert" className="rounded-2xl border border-line bg-surface p-6 text-center text-muted">
+        <p role="alert" className="panel p-6 text-center text-muted">
           {resolution ? t("approval.resolved", { status: t(FINAL_LABEL[resolution]).toLowerCase() }) : t("approval.notFound")}
         </p>
       </div>
@@ -428,7 +428,7 @@ function ApprovalBody({ entry, machineId, approvalId, focusHeading }: { entry: R
         )
       )}
 
-      <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+      <section className="flex flex-col gap-2 panel p-4">
         <label htmlFor={textareaId} className="text-sm font-bold">
           {t("approval.comment.label")}
         </label>

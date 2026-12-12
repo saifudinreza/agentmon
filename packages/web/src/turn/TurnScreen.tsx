@@ -81,7 +81,7 @@ export function TurnScreen({ machineId, sessionId, turnId, focusHeading = false 
     return (
       <div className="flex flex-col gap-4">
         <BackLink machineId={machineId} sessionId={sessionId} />
-        <p role="alert" className="rounded-2xl border border-line bg-surface p-6 text-center text-muted">
+        <p role="alert" className="panel p-6 text-center text-muted">
           {t("approval.notFound")}
         </p>
       </div>
@@ -134,10 +134,10 @@ function TurnBody({ entry, machineId, sessionId, turnId, focusHeading }: { entry
     return (
       <div className="flex flex-col gap-3">
         {back}
-        <Heading focus={focusHeading} className="text-xl font-semibold">
+        <Heading focus={focusHeading} className="text-2xl leading-tight">
           {t("turn.title")}
         </Heading>
-        <p role="status" className="rounded-2xl border border-line bg-surface p-6 text-center text-muted">
+        <p role="status" className="panel p-6 text-center text-muted">
           {t("turn.notFound")}
         </p>
       </div>
@@ -179,7 +179,7 @@ function TurnBody({ entry, machineId, sessionId, turnId, focusHeading }: { entry
   return (
     <div className="flex flex-col gap-3">
       {back}
-      <Heading focus={focusHeading} className="text-xl font-semibold">
+      <Heading focus={focusHeading} className="text-2xl leading-tight">
         {t("turn.title")}
       </Heading>
       <p className="rounded-lg bg-surface px-3 py-2 text-sm">
@@ -187,7 +187,7 @@ function TurnBody({ entry, machineId, sessionId, turnId, focusHeading }: { entry
       </p>
 
       {ai && (
-        <section aria-label={t("turn.ai.title")} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+        <section aria-label={t("turn.ai.title")} className="flex flex-col gap-2 panel p-4">
           <div className="flex items-center gap-2">
             <h3 className="font-semibold">{t("turn.ai.title")}</h3>
             <span className="rounded-full border border-info px-2 py-0.5 text-xs font-semibold text-info">{t("turn.ai.badge")}</span>
@@ -244,7 +244,7 @@ function TurnBody({ entry, machineId, sessionId, turnId, focusHeading }: { entry
         </ul>
       </section>
 
-      <section aria-label={t("turn.feedback.title")} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+      <section aria-label={t("turn.feedback.title")} className="flex flex-col gap-2 panel p-4">
         <h3 className="font-semibold">{t("turn.feedback.title")}</h3>
         {deadline === undefined ? (
           <p className="text-sm text-muted">{t("turn.feedback.notWaiting")}</p>
