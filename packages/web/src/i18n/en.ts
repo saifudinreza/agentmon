@@ -10,12 +10,10 @@ export const en: Record<MessageKey, string> = {
 
   "offline.banner": "You are offline. The latest data will load when the network is back.",
 
-  "theme.label": "Theme: {mode}",
-  "theme.toggle": "Change theme",
+  "theme.title": "Theme",
   "theme.system": "Automatic",
   "theme.light": "Light",
   "theme.dark": "Dark",
-  "theme.tap": "Tap to change",
 
   "tab.label": "Main menu",
   "tab.home": "Home",

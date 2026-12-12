@@ -251,6 +251,6 @@ describe("ringkasan buatan AI", () => {
     renderApp(turnPath("m1", "s1", "t1"));
     act(() => connection.onStatus("online"));
     await screen.findByText(/<img src=x onerror=alert\(1\)> selesai/);
-    expect(document.querySelector("img")).toBeNull();
+    expect(document.querySelector("main img")).toBeNull();
   });
 });

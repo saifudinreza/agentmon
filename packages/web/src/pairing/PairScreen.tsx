@@ -165,7 +165,7 @@ export function PairScreen({ focusHeading = false, runE2e = defaultRunE2e }: { f
   if (!link && phase.name !== "success" && phase.name !== "error") {
     return (
       <Card>
-        <Heading key="missing" focus={announce.current} className="text-xl font-semibold">
+        <Heading key="missing" focus={announce.current} className="text-2xl leading-tight">
           {t("pair.missing.title")}
         </Heading>
         <p className="mt-2 text-muted">{t("pair.missing.body")}</p>
@@ -186,7 +186,7 @@ export function PairScreen({ focusHeading = false, runE2e = defaultRunE2e }: { f
   if (phase.name === "success") {
     return (
       <Card>
-        <Heading key="success" focus={announce.current} className="text-xl font-semibold">
+        <Heading key="success" focus={announce.current} className="text-2xl leading-tight">
           {t("pair.success.title", { name: phase.machineName })}
         </Heading>
         <p className="mt-2 text-muted">{t("pair.success.body")}</p>
@@ -205,7 +205,7 @@ export function PairScreen({ focusHeading = false, runE2e = defaultRunE2e }: { f
     const retryable = phase.outcome.status === "unreachable" || phase.outcome.status === "rate-limited";
     return (
       <Card>
-        <Heading key="error" focus={announce.current} className="text-xl font-semibold">
+        <Heading key="error" focus={announce.current} className="text-2xl leading-tight">
           {t("pair.error.title")}
         </Heading>
         <p role="alert" className="mt-2 text-muted">
@@ -233,7 +233,7 @@ export function PairScreen({ focusHeading = false, runE2e = defaultRunE2e }: { f
     const shareable = buildPairingUrl(window.location.origin, link);
     return (
       <Card>
-        <Heading key="ios" focus={announce.current} className="text-xl font-semibold">
+        <Heading key="ios" focus={announce.current} className="text-2xl leading-tight">
           {t("pair.ios.title")}
         </Heading>
         <p className="mt-2 text-muted">{t("pair.ios.body")}</p>
@@ -280,7 +280,7 @@ export function PairScreen({ focusHeading = false, runE2e = defaultRunE2e }: { f
     const step = phase.step;
     return (
       <Card>
-        <Heading key={`e2e-${step.step}`} focus={announce.current} className="text-xl font-semibold">
+        <Heading key={`e2e-${step.step}`} focus={announce.current} className="text-2xl leading-tight">
           {step.step === "confirm" ? t("pair.e2e.confirm.title") : t("pair.e2e.waiting.title")}
         </Heading>
         {step.step === "confirm" ? (
@@ -314,7 +314,7 @@ export function PairScreen({ focusHeading = false, runE2e = defaultRunE2e }: { f
 
   return (
     <Card>
-      <Heading key="confirm" focus={announce.current} className="text-xl font-semibold">
+      <Heading key="confirm" focus={announce.current} className="text-2xl leading-tight">
         {t("pair.title")}
       </Heading>
       <p className="mt-2 text-muted">{t("pair.relay", { host })}</p>
@@ -358,7 +358,7 @@ export function PairScreen({ focusHeading = false, runE2e = defaultRunE2e }: { f
 }
 
 function Card({ children }: { children: React.ReactNode }) {
-  return <section className="rounded-2xl border border-line bg-surface p-6 text-center">{children}</section>;
+  return <section className="panel p-6 text-center">{children}</section>;
 }
 
 function BackButton() {

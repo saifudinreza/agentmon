@@ -1,5 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { applyTheme, loadThemeMode, nextThemeMode, resolveTheme, saveThemeMode, type ThemeMode } from "./theme";
+import { applyTheme, loadThemeMode, resolveTheme, saveThemeMode, type ThemeMode } from "./theme";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -12,7 +12,7 @@ function storage(): Storage | undefined {
 }
 
 /** Pilihan tema pengguna, dengan tema yang dipasang ke dokumen dan mengikuti perubahan pengaturan HP. */
-export function useTheme(): { mode: ThemeMode; cycle(): void } {
+export function useTheme(): ThemeChoice {
   const [mode, setMode] = useState<ThemeMode>(() => loadThemeMode(storage()));
 
   useEffect(() => {
@@ -24,18 +24,15 @@ export function useTheme(): { mode: ThemeMode; cycle(): void } {
     return () => query.removeEventListener("change", apply);
   }, [mode]);
 
-  const cycle = useCallback(() => {
-    setMode((current) => {
-      const next = nextThemeMode(current);
-      saveThemeMode(storage(), next);
-      return next;
-    });
+  const set = useCallback((next: ThemeMode) => {
+    saveThemeMode(storage(), next);
+    setMode(next);
   }, []);
 
-  return { mode, cycle };
+  return { mode, set };
 }
 
-type ThemeChoice = { mode: ThemeMode; cycle(): void };
+type ThemeChoice = { mode: ThemeMode; set(mode: ThemeMode): void };
 const ThemeContext = createContext<ThemeChoice | undefined>(undefined);
 
 /** Satu pemilik tema untuk seluruh aplikasi: tema tetap terpasang di layar mana pun, dan Pengaturan hanya mengubahnya. */

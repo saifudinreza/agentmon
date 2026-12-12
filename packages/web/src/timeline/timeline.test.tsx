@@ -152,7 +152,7 @@ describe("memuat dan menampilkan riwayat", () => {
     expect(text).not.toContain("\u001b");
     expect(text).not.toContain("\u202e");
     expect(rows()).toHaveLength(2); // baris baru dalam perintah tidak membuat baris timeline palsu
-    expect(container.querySelector("img")).toBeNull(); // markup dari agent tampil sebagai teks, bukan dijalankan
+    expect(container.querySelector("main img")).toBeNull(); // markup dari agent tampil sebagai teks, bukan dijalankan
     expect(container.querySelector("script")).toBeNull();
     expect(text).toContain("<img src=x onerror=alert(1)>");
   });

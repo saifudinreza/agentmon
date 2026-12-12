@@ -70,15 +70,16 @@ export function RelaySection({ entry, home = false }: { entry: RelayEntry; home?
       {machines.map((machine) => {
         const sessions = state.sessions[machine.id];
         return (
-          <section key={`${host}/${machine.id}`} aria-label={machine.name} className="overflow-hidden rounded-2xl border border-line bg-surface">
-            {/* Kepala panel berarsir titik (screentone), seperti judul panel manga. */}
-            <div className="tone flex items-start justify-between gap-3 border-b-2 border-line bg-raised px-4 py-3">
-              <div className="min-w-0 rounded-md border-2 border-line bg-surface px-2.5 py-1">
-                <h2 className="truncate text-lg">{machine.name || machine.id}</h2>
-                <p className="truncate text-xs text-muted">{t("home.machine.via", { host })}</p>
+          <section key={`${host}/${machine.id}`} aria-label={machine.name} className="panel overflow-hidden">
+            {/* Kepala panel: arsiran titik (screentone) di kanan seperti judul panel manga, nama laptop di atas kertas polos. */}
+            <div className="relative flex items-center justify-between gap-3 border-b-2 border-line px-4 py-3">
+              <span aria-hidden="true" className="tone tone-fade pointer-events-none absolute inset-0" />
+              <div className="relative min-w-0">
+                <h2 className="truncate text-lg leading-tight">{machine.name || machine.id}</h2>
+                <p className="mt-0.5 truncate text-[0.8125rem] text-muted">{t("home.machine.via", { host })}</p>
               </div>
               {state.machinesLoaded && (
-                <p className={`mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-line bg-surface px-2.5 py-1 text-xs font-bold ${machine.online ? "text-ok" : "text-muted"}`}>
+                <p className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-line bg-surface px-2.5 py-1 text-xs font-bold ${machine.online ? "text-ok" : "text-muted"}`}>
                   <span aria-hidden="true" className={`size-1.5 rounded-full ${machine.online ? "bg-ok" : "bg-muted"}`} />
                   {machine.online ? t("machine.online") : t("machine.offline")}
                 </p>
@@ -155,7 +156,7 @@ export function Home({ focusHeading = false }: { focusHeading?: boolean }) {
     <div className="flex flex-col gap-4">
       {hasMachines ? (
         <>
-          <Heading focus={focusHeading} className="text-[2rem] leading-none">
+          <Heading focus={focusHeading} className="page-title">
             {t("tab.home")}
           </Heading>
           {entries.map((entry) => (
@@ -173,7 +174,7 @@ export function Home({ focusHeading = false }: { focusHeading?: boolean }) {
               <path d="M68 30h18" stroke="currentColor" strokeWidth="2.5" strokeDasharray="3 4" strokeLinecap="round" />
               <rect x="24" y="18" width="22" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="2.5" />
             </svg>
-            <Heading focus={focusHeading} className="text-2xl">
+            <Heading focus={focusHeading} className="text-2xl leading-tight">
               {t("empty.title")}
             </Heading>
             {/* Tiga langkah berurutan: memang sebuah urutan, jadi diberi nomor. */}
@@ -202,7 +203,7 @@ export function Home({ focusHeading = false }: { focusHeading?: boolean }) {
 export function PairSection() {
   const { t } = useI18n();
   return (
-    <section className="rounded-2xl border border-line bg-surface p-4">
+    <section className="panel p-4">
       <h2 className="text-lg">{t("home.pair.title")}</h2>
       <p className="mt-1 mb-4 text-sm text-muted">{t("home.pair.body")}</p>
       <PasteLinkForm onLink={startPairing} />

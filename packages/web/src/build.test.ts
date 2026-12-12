@@ -153,6 +153,7 @@ describe("hasil build", () => {
     const css = readFileSync(join(out, "assets", readdirSync(join(out, "assets")).find((f) => f.endsWith(".css")) as string), "utf8");
     expect(css).toContain('[data-theme=dark]');
     expect(css).toContain("--c-bg");
-    expect(css).toMatch(/\.min-h-11\s*\{\s*min-height:\s*calc\(var\(--spacing\)\s*\*\s*11\)/); // kelas min-h-11 pada tombol tema
+    expect(css).toMatch(/\.min-h-11\s*\{\s*min-height:\s*calc\(var\(--spacing\)\s*\*\s*11\)/); // kelas min-h-11 pada tombol layar keputusan
+    expect(css).toMatch(/\.panel\s*\{[^}]*box-shadow/); // panel komik (utilitas buatan sendiri di styles.css)
   });
 });

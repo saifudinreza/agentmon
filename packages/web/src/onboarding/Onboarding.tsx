@@ -75,8 +75,8 @@ export function Onboarding({ focusHeading = false, env: injectedEnv, pushEnv }: 
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-2xl border border-line bg-surface p-4">
-        <Heading focus={focusHeading} className="text-xl font-semibold">
+      <section>
+        <Heading focus={focusHeading} className="text-2xl leading-tight">
           {t("guide.title")}
         </Heading>
         <p className="mt-1 text-sm text-muted">{t("guide.intro")}</p>
@@ -92,7 +92,7 @@ export function Onboarding({ focusHeading = false, env: injectedEnv, pushEnv }: 
 
       <ol className="flex flex-col gap-3">
         {guide.steps.map((step, index) => (
-          <li key={step.id} aria-current={step.id === guide.current ? "step" : undefined} className="rounded-2xl border border-line bg-surface p-4">
+          <li key={step.id} aria-current={step.id === guide.current ? "step" : undefined} className="panel p-4">
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="font-semibold">
                 {index + 1}. {t(`guide.step.${step.id}.title`)}

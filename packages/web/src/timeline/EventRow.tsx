@@ -36,8 +36,8 @@ export const EventRow = memo(function EventRow({ event }: { event: Envelope }) {
   // Event yang butuh perhatian (izin, kegagalan) diberi latar supaya menonjol saat menggulir cepat.
   const loud = view.tone === "warn" || view.tone === "bad";
   return (
-    <li className={`relative py-2 pl-7 [contain-intrinsic-size:auto_56px] [content-visibility:auto] ${loud ? "my-1 rounded-xl bg-surface pr-3" : ""}`}>
-      <span aria-hidden="true" className={`absolute top-[0.95rem] left-[0.1875rem] size-2.5 rounded-full ring-4 ${loud ? "ring-surface" : "ring-bg"} ${TONE_DOT[view.tone]}`} />
+    <li className={`relative py-2.5 pl-7 [contain-intrinsic-size:auto_56px] [content-visibility:auto] ${loud ? "my-1 rounded-xl bg-surface pr-3" : ""}`}>
+      <span aria-hidden="true" className={`absolute top-[1.1rem] left-[0.1875rem] size-2.5 rounded-full ring-4 ${loud ? "ring-surface" : "ring-bg"} ${TONE_DOT[view.tone]}`} />
       <div className="flex items-baseline justify-between gap-3">
         <span className={`font-semibold ${view.tone === "bad" ? "text-danger" : ""}`}>{t(view.titleKey, view.titleParams)}</span>
         <time dateTime={event.ts} className="shrink-0 text-xs tabular-nums text-muted">
@@ -45,7 +45,7 @@ export const EventRow = memo(function EventRow({ event }: { event: Envelope }) {
         </time>
       </div>
       {view.detail && view.fullDetail ? (
-        <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="mt-0.5 block min-h-11 w-full break-all text-left text-sm text-muted">
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="-mb-1 block w-full py-1 text-left font-mono text-[0.8125rem] break-all text-muted">
           {expanded ? view.fullDetail : view.detail}
           <span className="sr-only"> {t(expanded ? "timeline.path.collapse" : "timeline.path.expand")}</span>
         </button>

@@ -42,40 +42,53 @@ function approvalsOf(entries: RelayEntry[]): ReadonlyArray<readonly PendingAppro
   return next;
 }
 
-const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+// Satu gaya garis untuk keempat ikon (kanvas 24, garis 2, ujung membulat), supaya tampak satu keluarga.
+const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 const TABS: Array<{ to: TabPath; label: MessageKey; icon: ReactNode }> = [
-  { to: "/", label: "tab.home", icon: <path {...stroke} d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z" /> },
+  {
+    to: "/",
+    label: "tab.home",
+    icon: (
+      <>
+        <path {...stroke} d="M3.5 10.5 12 3.8l8.5 6.7" />
+        <path {...stroke} d="M5.5 9v10.2a.8.8 0 0 0 .8.8H10v-5.5h4V20h3.7a.8.8 0 0 0 .8-.8V9" />
+      </>
+    ),
+  },
   {
     to: "/izin",
     label: "tab.approvals",
+    // Perisai bercentang: izin yang Anda jaga.
     icon: (
       <>
-        <path {...stroke} d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />
-        <path {...stroke} d="M9 12l2 2 4-4" />
+        <path {...stroke} d="M12 3.2 19 6v5.2c0 4.3-2.9 7.8-7 9.6-4.1-1.8-7-5.3-7-9.6V6z" />
+        <path {...stroke} d="m8.8 12.2 2.2 2.2 4.2-4.4" />
       </>
     ),
   },
   {
     to: "/riwayat",
     label: "tab.history",
-    // Empat panel komik: riwayat dibaca seperti halaman manga.
+    // Jam dengan panah mundur: apa yang sudah terjadi.
     icon: (
       <>
-        <rect {...stroke} x="4" y="3" width="7" height="8" />
-        <rect {...stroke} x="13" y="3" width="7" height="5" />
-        <rect {...stroke} x="13" y="10" width="7" height="11" />
-        <rect {...stroke} x="4" y="13" width="7" height="8" />
+        <path {...stroke} d="M4.6 13.6A7.6 7.6 0 1 0 5.9 7" />
+        <path {...stroke} d="M4.4 3.8V7.4H8" />
+        <path {...stroke} d="M12 8.2V12l2.8 1.8" />
       </>
     ),
   },
   {
     to: "/pengaturan",
     label: "tab.settings",
+    // Tiga penggeser: atur sesuai selera.
     icon: (
       <>
-        <circle {...stroke} cx="12" cy="12" r="3" />
-        <path {...stroke} d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+        <path {...stroke} d="M4 6.5h9M17 6.5h3M4 12h2M10 12h10M4 17.5h7M15 17.5h5" />
+        <circle {...stroke} cx="15" cy="6.5" r="2" />
+        <circle {...stroke} cx="8" cy="12" r="2" />
+        <circle {...stroke} cx="13" cy="17.5" r="2" />
       </>
     ),
   },
@@ -97,10 +110,10 @@ export function TabBar({ path }: { path: string }) {
                 to={tab.to}
                 {...(current ? { "aria-current": "page" as const } : {})}
                 {...(badge ? { "aria-label": `${t(tab.label)}, ${t("tab.pending", { count: badge })}` } : {})}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-xs ${current ? "font-bold text-fg" : "font-semibold text-muted active:text-fg"}`}
+                className={`flex min-h-15 flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[0.75rem] leading-none ${current ? "font-bold text-fg" : "font-semibold text-muted active:text-fg"}`}
               >
-                <span aria-hidden="true" className={`relative flex h-7 w-13 items-center justify-center rounded-full ${current ? "bg-fg text-bg" : ""}`}>
-                  <svg viewBox="0 0 24 24" className="size-[22px]">
+                <span aria-hidden="true" className={`relative flex h-8 w-14 items-center justify-center rounded-full transition-colors motion-reduce:transition-none ${current ? "bg-fg text-bg" : ""}`}>
+                  <svg viewBox="0 0 24 24" className="size-6">
                     {tab.icon}
                   </svg>
                   {badge > 0 && (

@@ -53,43 +53,25 @@ describe("tampilan dasar", () => {
     expect(container.textContent).not.toMatch(/Belum|laptop terpasang|Tema|Gelap|Terang|Otomatis/);
   });
 
-  test("tombol dapat disentuh dengan nyaman (tinggi minimal 44 piksel) dan punya nama yang terbaca pembaca layar", () => {
-    stubMatchMedia(true);
-    renderApp();
-    const button = screen.getByRole("button", { name: /Ganti tema/ });
-    expect(button.className).toContain("min-h-12"); // 3 rem = 48 piksel, di atas batas 44 piksel
-  });
 });
 
-describe("aksesibilitas tombol tema", () => {
-  // Nama aksesibel = yang dibaca pembaca layar dan dicari kontrol suara. Harus memuat teks yang terlihat (WCAG 2.5.3).
-  test("nama aksesibel memuat teks yang terlihat, sehingga tema aktif ikut dibacakan", () => {
+describe("aksesibilitas pilihan tema", () => {
+  // Tiga tombol radio asli dalam satu grup bernama "Tema": pembaca layar menyebut nama grup, pilihan, dan mana yang terpilih.
+  test("grup bernama Tema berisi tiga pilihan, dan yang aktif ditandai terpilih", () => {
     stubMatchMedia(true);
     renderApp();
-    const button = screen.getByRole("button", { name: /Ganti tema/ });
-    expect(button.textContent).toContain("Tema: Terang");
-    expect(button.getAttribute("aria-label")).toContain("Tema: Terang");
-    // Pencarian dengan teks yang terlihat (seperti kontrol suara) menemukan tombolnya.
-    expect(screen.getByRole("button", { name: /Tema: Terang/ })).toBe(button);
+    const group = screen.getByRole("group", { name: "Tema" });
+    const radios = screen.getAllByRole("radio");
+    expect(radios.map((r) => r.closest("label")?.textContent)).toEqual(["Otomatis", "Terang", "Gelap"]);
+    expect(radios.every((r) => group.contains(r))).toBe(true);
+    expect((screen.getByRole("radio", { name: "Terang" }) as HTMLInputElement).checked).toBe(true);
   });
 
-  test("nama aksesibel ikut berubah setiap kali tema diputar, dan selalu memuat teks yang terlihat", () => {
-    stubMatchMedia(true);
-    renderApp();
-    for (const mode of ["Gelap", "Otomatis", "Terang"]) {
-      fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
-      const button = screen.getByRole("button", { name: new RegExp(`Tema: ${mode}`) });
-      expect(button.textContent).toContain(`Tema: ${mode}`);
-      expect(button.getAttribute("aria-label")).toBe(`Ganti tema. Tema: ${mode}`);
-    }
-  });
-
-  test("di bahasa Inggris juga memuat teks yang terlihat", () => {
+  test("di bahasa Inggris juga berlabel", () => {
     stubMatchMedia(true);
     renderApp("en");
-    const button = screen.getByRole("button", { name: /Change theme/ });
-    expect(button.textContent).toContain("Theme: Light");
-    expect(button.getAttribute("aria-label")).toBe("Change theme. Theme: Light");
+    expect(screen.getByRole("group", { name: "Theme" })).toBeTruthy();
+    expect((screen.getByRole("radio", { name: "Light" }) as HTMLInputElement).checked).toBe(true);
   });
 });
 
@@ -143,24 +125,24 @@ describe("tema", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 
-  test("tombol memutar pilihan: terang -> gelap -> otomatis -> terang, dan menyimpannya", () => {
+  test("memilih tema langsung memasangnya dan menyimpannya", () => {
     stubMatchMedia(false);
     renderApp();
-    const button = () => screen.getByRole("button", { name: /Ganti tema/ });
-    expect(button().textContent).toContain("Tema: Terang");
+    const radio = (name: string) => screen.getByRole("radio", { name }) as HTMLInputElement;
+    expect(radio("Terang").checked).toBe(true);
 
-    fireEvent.click(button());
-    expect(button().textContent).toContain("Tema: Gelap");
+    fireEvent.click(radio("Gelap"));
+    expect(radio("Gelap").checked).toBe(true);
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
 
-    fireEvent.click(button());
-    expect(button().textContent).toContain("Tema: Otomatis");
+    fireEvent.click(radio("Otomatis"));
+    expect(radio("Otomatis").checked).toBe(true);
     expect(document.documentElement.getAttribute("data-theme")).toBe("light"); // HP terang
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("system");
 
-    fireEvent.click(button());
-    expect(button().textContent).toContain("Tema: Terang");
+    fireEvent.click(radio("Terang"));
+    expect(radio("Terang").checked).toBe(true);
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
   });
@@ -193,8 +175,8 @@ describe("tema", () => {
     const media = stubMatchMedia(true);
     const { unmount } = renderApp();
     expect(media.listenerCount()).toBe(1);
-    fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Gelap" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Otomatis" }));
     expect(media.listenerCount()).toBe(1);
     unmount();
     expect(media.listenerCount()).toBe(0);
@@ -212,7 +194,7 @@ describe("tema", () => {
     try {
       renderApp();
       // Terang -> gelap.
-      fireEvent.click(screen.getByRole("button", { name: /Ganti tema/ }));
+      fireEvent.click(screen.getByRole("radio", { name: "Gelap" }));
       expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     } finally {
       Object.defineProperty(window, "localStorage", original);

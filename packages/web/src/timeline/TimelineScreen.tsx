@@ -14,7 +14,7 @@ const NO_EVENTS: readonly Envelope[] = [];
 
 function Notice({ children, role }: { children: React.ReactNode; role?: "alert" | "status" }) {
   return (
-    <section role={role} className="rounded-2xl border border-line bg-surface p-6 text-center text-muted">
+    <section role={role} className="panel p-6 text-center text-muted">
       {children}
     </section>
   );
@@ -65,7 +65,7 @@ function TimelineBody({ entry, machineId, sessionId, focusHeading }: { entry: Re
     <div className="flex flex-col gap-3">
       <BackLink />
       <header className="flex flex-col gap-2 pb-1">
-        <Heading focus={focusHeading} className="text-2xl leading-tight font-bold">
+        <Heading focus={focusHeading} className="text-2xl leading-tight">
           {agentLabel ? t("timeline.title", { agent: agentLabel }) : t("timeline.titleUnknown")}
         </Heading>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">

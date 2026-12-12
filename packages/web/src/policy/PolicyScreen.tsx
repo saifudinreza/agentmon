@@ -67,7 +67,7 @@ export function PolicyScreen({ machineId, focusHeading = false }: { machineId: s
     return (
       <div className="flex flex-col gap-4">
         <BackLink />
-        <p role="alert" className="rounded-2xl border border-line bg-surface p-6 text-center text-muted">
+        <p role="alert" className="panel p-6 text-center text-muted">
           {t("approval.notFound")}
         </p>
       </div>
@@ -129,21 +129,21 @@ function PolicyBody({ entry, machineId, focusHeading }: { entry: RelayEntry; mac
   return (
     <div className="flex flex-col gap-3">
       <BackLink />
-      <Heading focus={focusHeading} className="text-xl font-semibold">
+      <Heading focus={focusHeading} className="text-2xl leading-tight">
         {t("policy.title")}
       </Heading>
       <p className="text-sm text-muted">{t("policy.intro")}</p>
 
       <div aria-live="polite" className="flex flex-col gap-3">
         {state.status === "revoked" && (
-          <p role="alert" className="rounded-2xl border border-line bg-surface p-4">
+          <p role="alert" className="panel p-4">
             {t("conn.revoked")}
           </p>
         )}
         {phase.kind === "loading" && state.status !== "revoked" && <p className="text-sm text-muted">{online || started.current ? t("policy.loading") : t("policy.connecting")}</p>}
 
         {phase.kind === "error" && (
-          <div role="alert" className="rounded-2xl border border-line bg-surface p-4">
+          <div role="alert" className="panel p-4">
             <p>{t(ERROR_KEY[phase.reason])}</p>
             {phase.reason !== "bad-reply" && (
               <button
@@ -161,7 +161,7 @@ function PolicyBody({ entry, machineId, focusHeading }: { entry: RelayEntry; mac
         )}
 
         {notice && (
-          <p role={notice.kind === "added" || notice.kind === "removed" ? "status" : "alert"} className="rounded-2xl border border-line bg-surface p-4 text-sm">
+          <p role={notice.kind === "added" || notice.kind === "removed" ? "status" : "alert"} className="panel p-4 text-sm">
             {notice.kind === "added" && t("policy.notice.added")}
             {notice.kind === "removed" && t("policy.notice.removed")}
             {notice.kind === "refused" && t(REFUSED_KEY[notice.reason])}
@@ -182,7 +182,7 @@ function PolicyBody({ entry, machineId, focusHeading }: { entry: RelayEntry; mac
               </div>
             )}
 
-            <section aria-label={t("policy.suggestions.title")} className="rounded-2xl border border-line bg-surface p-4">
+            <section aria-label={t("policy.suggestions.title")} className="panel p-4">
               <h2 className="text-lg font-semibold">{t("policy.suggestions.title")}</h2>
               {listing.suggestions.length === 0 ? (
                 <p className="mt-1 text-sm text-muted">{t("policy.suggestions.empty")}</p>
@@ -221,7 +221,7 @@ function PolicyBody({ entry, machineId, focusHeading }: { entry: RelayEntry; mac
               )}
             </section>
 
-            <section aria-label={t("policy.rules.title")} className="rounded-2xl border border-line bg-surface p-4">
+            <section aria-label={t("policy.rules.title")} className="panel p-4">
               <h2 className="text-lg font-semibold">{t("policy.rules.title")}</h2>
               {listing.rules.length === 0 ? (
                 <p className="mt-1 text-sm text-muted">{t("policy.rules.empty")}</p>

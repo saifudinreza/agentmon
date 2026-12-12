@@ -26,17 +26,17 @@ describe("translate", () => {
   });
 
   test("mengisi {isian} dengan teks maupun angka", () => {
-    expect(translate("id", "theme.label", { mode: "Gelap" })).toBe("Tema: Gelap");
-    expect(translate("en", "theme.label", { mode: 5 })).toBe("Theme: 5");
+    expect(translate("id", "home.machine.via", { host: "Gelap" })).toBe("melalui Gelap");
+    expect(translate("en", "home.machine.via", { host: 5 })).toBe("via 5");
   });
 
   test("isian yang tidak diberi nilai dibiarkan apa adanya, bukan diam-diam kosong", () => {
-    expect(translate("id", "theme.label", {})).toBe("Tema: {mode}");
-    expect(translate("id", "theme.label")).toBe("Tema: {mode}");
+    expect(translate("id", "home.machine.via", {})).toBe("melalui {host}");
+    expect(translate("id", "home.machine.via")).toBe("melalui {host}");
   });
 
   test("nilai isian yang berisi kurung kurawal tidak diproses lagi (tidak ada injeksi)", () => {
-    expect(translate("id", "theme.label", { mode: "{mode}" })).toBe("Tema: {mode}");
+    expect(translate("id", "home.machine.via", { host: "{host}" })).toBe("melalui {host}");
   });
 
   test("kunci yang tidak ada ditampilkan apa adanya, bukan melempar galat", () => {

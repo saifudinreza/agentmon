@@ -120,7 +120,7 @@ export function NotificationsSection({ entry, env: injected, onStatus }: { entry
   const tone = { muted: "text-muted", ok: "text-ok", danger: "text-danger" } as const;
 
   return (
-    <section aria-label={t("push.title")} className="rounded-2xl border border-line bg-surface p-4">
+    <section aria-label={t("push.title")} className="panel p-4">
       <h2 className="text-lg font-semibold">{t("push.title")}</h2>
       <p className="mt-1 text-sm text-muted">{t("push.body")}</p>
 

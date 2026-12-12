@@ -33,7 +33,7 @@ export function ApprovalList({ entry }: { entry: RelayEntry }) {
     // Hanya saat tersambung: offline, antrean di HP bisa usang, jadi "tidak ada" belum tentu benar.
     if (!state.approvalsLoaded || state.status !== "online") return null;
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5">
+      <div className="flex items-start gap-3 panel px-4 py-3.5">
         <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 size-5 shrink-0 text-ok" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="10" cy="10" r="8" />
           <path d="M6.5 10.2l2.4 2.4 4.6-4.8" />
@@ -51,8 +51,8 @@ export function ApprovalList({ entry }: { entry: RelayEntry }) {
   return (
     // Panel kuning dengan garis fokus manga: satu-satunya tempat yang "berteriak", karena di sinilah keputusanmu ditunggu.
     // Teks di atas kuning selalu tinta (#16161a), di tema terang maupun gelap, supaya kontrasnya tetap tinggi.
-    <section aria-label={t("approval.queue.title")} className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-line bg-signal p-3 text-[#16161a] [--c-accent:#16161a]">
-      <span aria-hidden="true" className="speed pointer-events-none absolute inset-0 opacity-70 [--c-fg:#16161a]" />
+    <section aria-label={t("approval.queue.title")} className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-line bg-signal p-3 text-[#16161a] shadow-[3px_3px_0_var(--c-shadow)] [--c-accent:#16161a]">
+      <span aria-hidden="true" className="speed pointer-events-none absolute inset-0 opacity-45 [--c-fg:#16161a]" />
       <h2 className="relative flex items-center gap-2 px-1 text-base">
         <span aria-hidden="true" className="relative flex size-2.5">
           <span className="absolute inset-0 animate-ping rounded-full bg-[#16161a] opacity-50 motion-reduce:hidden" />
@@ -72,7 +72,7 @@ export function ApprovalList({ entry }: { entry: RelayEntry }) {
               <Link
                 to={approvalPath(approval.machineId, approval.approvalId)}
                 aria-label={`${t("approval.queue.item", { tool: approval.toolName })}. ${t("approval.remaining", { time: formatRemaining(left) })}`}
-                className={`relative flex flex-col gap-2 overflow-hidden rounded-2xl border bg-surface px-4 pt-3.5 pb-4 text-fg transition-transform active:scale-[0.985] motion-reduce:transition-none ${level === "high" ? "border-danger" : "border-line"}`}
+                className={`relative flex flex-col gap-2 overflow-hidden rounded-xl border bg-surface px-4 pt-3.5 pb-4 text-fg shadow-[2px_2px_0_#16161a] transition-transform active:scale-[0.985] motion-reduce:transition-none ${level === "high" ? "border-danger" : "border-line"}`}
               >
                 <span className="flex items-center justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-2">

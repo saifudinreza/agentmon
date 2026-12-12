@@ -64,7 +64,7 @@ export function RollbackScreen({ machineId, checkpointId, focusHeading = false }
     return (
       <div className="flex flex-col gap-4">
         <BackLink />
-        <p role="alert" className="rounded-2xl border border-line bg-surface p-6 text-center text-muted">
+        <p role="alert" className="panel p-6 text-center text-muted">
           {t("approval.notFound")}
         </p>
       </div>
@@ -120,20 +120,20 @@ function RollbackBody({ entry, machineId, checkpointId, focusHeading }: { entry:
   return (
     <div className="flex flex-col gap-3">
       <BackLink />
-      <Heading focus={focusHeading} className="text-xl font-semibold">
+      <Heading focus={focusHeading} className="text-2xl leading-tight">
         {t("rollback.title")}
       </Heading>
 
       <div aria-live="polite" className="flex flex-col gap-3">
         {state.status === "revoked" && (
-          <p role="alert" className="rounded-2xl border border-line bg-surface p-4">
+          <p role="alert" className="panel p-4">
             {t("conn.revoked")}
           </p>
         )}
         {phase.kind === "loading" && state.status !== "revoked" && <p className="text-sm text-muted">{online || started.current ? t("rollback.loading") : t("rollback.connecting")}</p>}
 
         {phase.kind === "error" && (
-          <div role="alert" className="rounded-2xl border border-line bg-surface p-4">
+          <div role="alert" className="panel p-4">
             <p>{t(ERROR_KEY[phase.reason])}</p>
             {phase.reason !== "bad-reply" && (
               <button type="button" onClick={() => void loadPreview()} className="mt-2 min-h-11 rounded-lg border border-line px-4 text-sm">
@@ -178,7 +178,7 @@ function Preview({
   const { t } = useI18n();
   const counts = result.counts;
 
-  if (result.total === 0) return <p className="rounded-2xl border border-line bg-surface p-4">{t("rollback.nothing")}</p>;
+  if (result.total === 0) return <p className="panel p-4">{t("rollback.nothing")}</p>;
 
   return (
     <>
@@ -196,7 +196,7 @@ function Preview({
         {result.truncated && <p className="mt-1 text-xs text-muted">{t("rollback.truncated", { shown: result.files.length, total: result.total })}</p>}
       </section>
 
-      <section className="rounded-2xl border border-line bg-surface p-4 text-sm">
+      <section className="panel p-4 text-sm">
         <h3 className="font-semibold">{t("rollback.limits.title")}</h3>
         <ul className="mt-1 list-disc pl-5 text-muted">
           <li>{t("rollback.limits.work")}</li>
@@ -260,7 +260,7 @@ function Outcome({ result, machineId, onRetry }: { result: Exclude<RollbackResul
     );
   }
   return (
-    <section role="alert" className="rounded-2xl border border-line bg-surface p-4">
+    <section role="alert" className="panel p-4">
       <p className="font-semibold">{t("rollback.refused")}</p>
       <p className="mt-1 text-sm">{escapeUnsafe(result.message)}</p>
       {(result.reason === "preview_changed" || result.reason === "busy" || result.reason === "agent_running") && (

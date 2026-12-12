@@ -16,12 +16,10 @@ export const id = {
 
   "offline.banner": "Anda sedang offline. Data terbaru akan dimuat saat jaringan kembali.",
 
-  "theme.label": "Tema: {mode}",
-  "theme.toggle": "Ganti tema",
+  "theme.title": "Tema",
   "theme.system": "Otomatis",
   "theme.light": "Terang",
   "theme.dark": "Gelap",
-  "theme.tap": "Ketuk untuk ganti",
 
   "tab.label": "Menu utama",
   "tab.home": "Beranda",
