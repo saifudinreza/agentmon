@@ -7,7 +7,7 @@ import { Heading } from "../ui/Heading";
 
 function NoMachines() {
   const { t } = useI18n();
-  return <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">{t("tabs.noMachines")}</p>;
+  return <p className="panel p-4 text-sm text-muted">{t("tabs.noMachines")}</p>;
 }
 
 /** Antrean satu relay. Saat memuat atau offline, ApprovalList tidak menampilkan apa-apa, jadi tab ini menjelaskan kenapa. */
@@ -16,7 +16,7 @@ function RelayApprovals({ entry }: { entry: RelayEntry }) {
   const state = useRelayState(entry.store);
   const waiting = state.approvals.length === 0 && (!state.approvalsLoaded || state.status !== "online");
   return waiting ? (
-    <p role="status" className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
+    <p role="status" className="panel p-4 text-sm text-muted">
       {t(state.status === "online" ? "tabs.approvals.loading" : "tabs.approvals.offline")}
     </p>
   ) : (
@@ -30,7 +30,7 @@ export function ApprovalsScreen({ focusHeading = false }: { focusHeading?: boole
   const entries = useRelayEntries().filter((e) => e.pairing.machines.length > 0);
   return (
     <div className="flex flex-col gap-4">
-      <Heading focus={focusHeading} className="text-[2rem] leading-none">
+      <Heading focus={focusHeading} className="page-title">
         {t("tab.approvals")}
       </Heading>
       {entries.length === 0 ? <NoMachines /> : entries.map((entry) => <RelayApprovals key={entry.pairing.relayUrl} entry={entry} />)}
@@ -44,7 +44,7 @@ export function HistoryScreen({ focusHeading = false }: { focusHeading?: boolean
   const entries = useRelayEntries().filter((e) => e.pairing.machines.length > 0);
   return (
     <div className="flex flex-col gap-4">
-      <Heading focus={focusHeading} className="text-[2rem] leading-none">
+      <Heading focus={focusHeading} className="page-title">
         {t("tab.history")}
       </Heading>
       {entries.length === 0 ? <NoMachines /> : entries.map((entry) => <RelaySection key={entry.pairing.relayUrl} entry={entry} />)}
