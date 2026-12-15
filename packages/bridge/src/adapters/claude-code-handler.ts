@@ -54,7 +54,7 @@ import type { HookContext, HookHandler, HookInput, HookResponse } from "../serve
 import type { CheckpointResult } from "../checkpoint";
 import type { PolicyHook } from "../policy/runtime";
 import { createMemorySessionFlags, type SessionFlags } from "../policy/session-flags";
-import { buildClaudeEvent, FILE_MUTATING_TOOLS, holdCandidate, mapClaudeCodeHook, policyCandidate, POLICY_SHELL_TOOLS, shellNeedsHold, toClaudeDecision, type HoldCandidate, type Stamp } from "./claude-code";
+import { buildClaudeEvent, FILE_MUTATING_TOOLS, holdCandidate, isHandsOffMode, mapClaudeCodeHook, policyCandidate, POLICY_SHELL_TOOLS, shellNeedsHold, toClaudeDecision, toolCandidate, type HoldCandidate, type Stamp } from "./claude-code";
 
 // ---- BATAS UKURAN ISI EVENT ------------------------------------------------------------
 //
@@ -423,7 +423,7 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
     const clean = raw.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, " ").trim();
     return clean === "" ? undefined : clean.length > 200 ? `${clean.slice(0, 199)}…` : clean;
   };
-  const handlePolicy = (input: HookInput, context: HookContext, checkpoint: boolean | undefined): { response: HookResponse } | undefined => {
+  const handlePolicy = (input: HookInput, context: HookContext, checkpoint: boolean | undefined): { response: HookResponse } | { hold: HoldCandidate } | undefined => {
     if (input.hook_event_name !== "PreToolUse") return undefined;
     const sessionId = typeof input.session_id === "string" ? input.session_id : "";
     const toolName = typeof input.tool_name === "string" ? input.tool_name : "";
@@ -436,9 +436,12 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
 
     // 1. Keputusan otomatis (bila berlaku). Di mode yang bukan urusan policy (auto, plan, dontAsk), aturan izinkan tetap dibaca untuk
     //    perintah shell yang akan ditahan (#144): yang diizinkan pengguna tidak ditahan, tetapi juga tidak dijawab `allow`.
+    //    Di `auto` dan `dontAsk` (#150) aksi tidak ditahan, jadi aturan TOLAK pengguna dijawab `deny` langsung (shell dan alat berkas);
+    //    tanpa ini aturan tolak terlewati diam-diam. Di `bypassPermissions` AgentMon hanya memantau (PRD §18).
     const own = options.policy ? policyCandidate(input) : undefined;
+    const handsOff = isHandsOffMode(input);
     //    Hanya Bash dan PowerShell: policy tidak memecah perintah Monitor, jadi aturan izinkan Monitor akan melewati pemeriksaan skrip.
-    const candidate = own ?? (options.policy && isShell && shellNeedsHold(input) ? holdCandidate(input) : undefined);
+    const candidate = own ?? (options.policy && ((isShell && shellNeedsHold(input)) || (handsOff && isFileTool)) ? toolCandidate(input) : undefined);
     let decision: ReturnType<PolicyHook["decide"]>;
     if (candidate && options.policy && control.holdEnabled && !control.isPaused() && candidate.toolInput.dangerouslyDisableSandbox !== true) {
       try {
@@ -464,11 +467,19 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
       }
     }
 
-    if (!candidate || !decision || decision.action === "ask") return undefined;
+    if (!candidate || !decision) return undefined;
+    if (decision.action === "ask") {
+      // auto/dontAsk tidak menahan apa pun, kecuali yang pengguna sendiri tandai "selalu tanya" lewat aturan: itu tetap naik ke HP.
+      // Hanya aturan "tanya" yang ditulis pengguna (why = "ask-rule"); "tanya" bawaan (tidak ada aturan izinkan, risiko) tidak menahan.
+      return handsOff && !own && decision.why === "ask-rule" ? { hold: candidate } : undefined;
+    }
     if (!own) {
-      if (decision.action !== "allow") return undefined; // aturan tolak di mode ini: ditahan, manusia yang memutuskan
-      logger.info(`tidak ditahan: diizinkan aturan=${decision.ruleId ?? "-"} alat=${toolName}`);
-      return { response: undefined };
+      if (decision.action === "allow") {
+        logger.info(`tidak ditahan: diizinkan aturan=${decision.ruleId ?? "-"} alat=${toolName}`);
+        return { response: undefined };
+      }
+      if (!handsOff) return undefined; // aturan tolak di plan dan mode tak dikenal: ditahan, manusia yang memutuskan
+      // auto/dontAsk: lanjut ke penolakan otomatis di bawah (allow tidak pernah sampai ke sana untuk mode ini).
     }
     const session = statsOf(sessionId, now().getTime());
     const target = summaryOf(toolName, candidate.toolInput);
@@ -782,12 +793,12 @@ export function createClaudeCodeHandler(options: ClaudeCodeHandlerOptions): Hook
 
       // Keputusan otomatis dari policy (izinkan atau tolak) dijawab di sini, tanpa menahan dan tanpa memberi tahu HP.
       const automatic = handlePolicy(input, context, checkpoint);
-      if (automatic) return automatic.response;
+      if (automatic && "response" in automatic) return automatic.response;
 
       // APAKAH AKSI INI DITAHAN? Hanya bila penahanan menyala dan tidak dijeda, aksinya layak
-      // ditahan (lihat holdCandidate), dan
+      // ditahan (lihat holdCandidate, atau aturan "tanya" pengguna di mode auto/dontAsk), dan
       // bukan aksi yang baru saja dilepas ke terminal.
-      const hold = holdCandidate(input);
+      const hold = automatic?.hold ?? holdCandidate(input);
       if (!hold) return undefined;
       // Catatan "dilepas" selalu dikonsumsi di sini (walau tidak jadi menahan), supaya tidak
       // tertinggal dan salah meloloskan permintaan lain yang kebetulan sama nanti.
