@@ -1,6 +1,8 @@
 # Situs AgentMon
 
-Halaman perkenalan AgentMon: penjelasan, fitur, alasan memakai, cara pasang, pairing laptop ke HP, cara pakai, dan tombol unduh. Ada statistik langsung (pengunjung online, hari ini, total, yang sudah mengunduh/memasang, bintang GitHub).
+Halaman perkenalan AgentMon: penjelasan, fitur, alasan memakai, cara pasang, pairing laptop ke HP, cara pakai, dan tombol unduh. Di bawah hero ada strip fakta produk, demo interaktif (simulasi di browser, tanpa jaringan), dan video 1 menit (`assets/agentmon-video.mp4`, hasil kompres 720p dari `my-video/agentmon-anime/agentmon.mp4`). Ada juga statistik langsung (pengunjung online, hari ini, total, yang sudah mengunduh/memasang, bintang GitHub).
+
+Setiap angka statistik baru tampil setelah melewati ambang `data-min` di `index.html` (online 5, hari ini 50, total 1.000, mengunduh 100, bintang 50). Kalau belum ada yang lewat, seluruh bagian statistik disembunyikan, karena angka kecil malah membuat situs tampak sepi. Ubah `data-min` untuk menyetel ambangnya. Pencatatan tetap berjalan di belakang layar.
 
 Situs ini terpisah dari aplikasi HP (`packages/web`) dan relay. Di-hosting **gratis** di Cloudflare Pages; statistik memakai Pages Functions + D1 (keduanya masuk paket gratis).
 

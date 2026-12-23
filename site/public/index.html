@@ -23,6 +23,7 @@
       <span>AgentMon</span>
     </a>
     <nav class="nav" aria-label="Navigasi utama">
+      <a href="#demo">Demo</a>
       <a href="#fitur">Fitur</a>
       <a href="#kenapa">Kenapa</a>
       <a href="#pasang">Pasang</a>
@@ -41,9 +42,10 @@
         <h1>Review dulu,<br><mark>baru izinkan.</mark></h1>
         <p class="lead">AgentMon menahan aksi Claude Code yang mengubah berkas sampai Anda menjawab dari HP. Lihat perubahannya, cek level risikonya, lalu setujui atau tolak. Dari sofa, dari kereta, dari mana saja.</p>
         <div class="cta-row">
-          <a class="btn" href="#unduh">Unduh gratis</a>
-          <a class="btn btn-ghost" href="#pasang">Cara pasang</a>
+          <a class="btn" href="#demo">Coba demo sekarang</a>
+          <a class="btn btn-ghost" href="#unduh">Unduh gratis</a>
         </div>
+        <p class="watch-link"><a href="#video"><span aria-hidden="true">&#9654;</span> Tonton videonya, 1 menit</a></p>
         <ul class="hero-points">
           <li>Laptop Windows, macOS, Linux</li>
           <li>HP Android (Chrome) &amp; iPhone (Safari)</li>
@@ -76,31 +78,92 @@
       </div>
     </section>
 
-    <!-- LIVE STATS -->
-    <section class="stats" aria-labelledby="stats-title">
+    <!-- FAKTA PRODUK: tidak bergantung pada jumlah pengunjung -->
+    <section class="facts" aria-labelledby="facts-title">
+      <h2 id="facts-title" class="sr-only">AgentMon dalam angka</h2>
+      <div class="fact fact-hl">
+        <strong>Rp0</strong>
+        <span>Gratis dan open source (Apache-2.0). Kodenya bisa Anda periksa sendiri.</span>
+      </div>
+      <div class="fact">
+        <strong>Rp0<small>/bulan</small></strong>
+        <span>Biaya server: relay dan aplikasi HP muat di paket gratis Render, Neon, Cloudflare.</span>
+      </div>
+      <div class="fact">
+        <strong>E2E</strong>
+        <span>Terenkripsi ujung ke ujung. Relay tidak bisa membaca kode Anda.</span>
+      </div>
+      <div class="fact">
+        <strong>3 OS</strong>
+        <span>Laptop Windows, macOS, dan Linux.</span>
+      </div>
+      <div class="fact">
+        <strong>Semua HP</strong>
+        <span>Android dan iPhone. Dipasang dari browser, tanpa toko aplikasi.</span>
+      </div>
+    </section>
+
+    <!-- STATISTIK LANGSUNG: tiap angka baru tampil setelah melewati ambang data-min (lihat app.js) -->
+    <section class="stats" aria-labelledby="stats-title" data-stats hidden>
       <h2 id="stats-title" class="sr-only">Statistik langsung</h2>
-      <div class="stat stat-live">
+      <div class="stat stat-live" data-min="5" hidden>
         <span class="live-dot" aria-hidden="true"></span>
         <strong data-stat="online">&mdash;</strong>
         <span>sedang di halaman ini</span>
       </div>
-      <div class="stat">
+      <div class="stat" data-min="50" hidden>
         <strong data-stat="today">&mdash;</strong>
         <span>pengunjung hari ini</span>
       </div>
-      <div class="stat">
+      <div class="stat" data-min="1000" hidden>
         <strong data-stat="total">&mdash;</strong>
         <span>total pengunjung</span>
       </div>
-      <div class="stat">
+      <div class="stat" data-min="100" hidden>
         <strong data-stat="users">&mdash;</strong>
         <span>sudah mengunduh / memasang</span>
       </div>
-      <div class="stat">
+      <div class="stat" data-min="50" hidden>
         <strong data-stat="stars">&mdash;</strong>
         <span>bintang di GitHub</span>
       </div>
-      <p class="stats-note" data-stats-note>Diperbarui otomatis setiap 15 detik. Tanpa cookie, tanpa menyimpan IP.</p>
+    </section>
+
+    <!-- DEMO INTERAKTIF -->
+    <section class="section" id="demo">
+      <div class="section-head">
+        <p class="kicker">Coba sekarang</p>
+        <h2>Rasakan sendiri dalam 30 detik</h2>
+        <p class="section-sub">Ini simulasi di browser. Tidak perlu memasang apa pun, dan tidak ada yang dikirim ke mana pun. Kiri adalah laptop Anda, kanan adalah HP Anda. Jawab permintaan izin dari Claude seolah Anda sedang di luar rumah.</p>
+      </div>
+      <div class="demo">
+        <div class="term" aria-label="Laptop: terminal Claude Code">
+          <div class="term-bar"><i></i><i></i><i></i><span>Laptop &middot; Claude Code</span></div>
+          <ol class="term-log" data-demo-log aria-live="polite"></ol>
+        </div>
+        <div class="demo-phone-wrap">
+          <div class="demo-toast" data-demo-toast aria-hidden="true"><img src="/assets/favicon.png" alt="" width="22" height="22"> <b>AgentMon</b> &middot; Ada izin yang menunggu</div>
+          <div class="phone demo-phone">
+            <div class="phone-notch"></div>
+            <div class="phone-screen" data-demo-screen aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+      <p class="hint demo-note">Di aplikasi aslinya Anda juga bisa menerima sebagian perubahan saja, menolak dengan alasan, dan membuat aturan agar aksi yang jelas aman tidak ditanyakan lagi.</p>
+    </section>
+
+    <!-- VIDEO -->
+    <section class="section section-ink" id="video">
+      <div class="section-head">
+        <p class="kicker">Tonton</p>
+        <h2>AgentMon dalam 1 menit</h2>
+      </div>
+      <div class="video-frame">
+        <video controls preload="none" playsinline width="1280" height="720" poster="/assets/agentmon-video-poster.jpg" data-track-video>
+          <source src="/assets/agentmon-video.mp4" type="video/mp4">
+          Browser Anda tidak bisa memutar video ini. <a href="/assets/agentmon-video.mp4">Unduh videonya</a>.
+        </video>
+      </div>
     </section>
 
     <!-- APA INI -->
