@@ -4,12 +4,16 @@
 //        type: "beat"  = pengunjung masih di halaman (dikirim tiap 15 detik)
 //              "leave" = tab ditutup / disembunyikan
 //              "install" | "download" | "github" = menyalin perintah pasang / mengunduh / membuka repo
+//              "demo_start" | "demo_done" = menjawab izin pertama / menyelesaikan demo interaktif
+//              "video" = memutar video
 // Penyimpanan: D1 (binding "DB"), skema di ../../schema.sql.
 // Privasi: hanya UUID acak dari browser; IP dan user agent TIDAK disimpan.
 
 const ONLINE_WINDOW_S = 45; // dianggap online bila detak terakhir dalam 45 detik
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const ACTIONS = new Set(["install", "download", "github"]);
+const ACTIONS = new Set(["install", "download", "github", "demo_start", "demo_done", "video"]);
+// Jumlah pengunjung unik per aksi, hanya untuk dibaca pemilik lewat GET /api/stats; situs tidak menampilkannya.
+const FUNNEL = { demo_start: "demoStarted", demo_done: "demoDone", video: "videoPlays", github: "githubClicks" };
 
 // Tabel dibuat sendiri sekali per isolate (aman diulang), jadi deploy tidak wajib menjalankan schema.sql.
 const SCHEMA = [
@@ -36,14 +40,18 @@ function today(nowMs) {
 }
 
 async function readStats(db, now, day) {
-  const [online, total, daily, users] = await db.batch([
+  const [online, total, daily, users, funnel] = await db.batch([
     db.prepare("SELECT COUNT(*) AS n FROM visitors WHERE last_seen >= ?1").bind(now - ONLINE_WINDOW_S),
     db.prepare("SELECT COUNT(*) AS n FROM visitors"),
     db.prepare("SELECT COUNT(*) AS n FROM daily WHERE day = ?1").bind(day),
     db.prepare("SELECT COUNT(DISTINCT id) AS n FROM actions WHERE kind IN ('install', 'download')"),
+    db.prepare("SELECT kind, COUNT(*) AS n FROM actions WHERE kind IN ('demo_start', 'demo_done', 'video', 'github') GROUP BY kind"),
   ]);
   const n = (r) => Number(r.results?.[0]?.n ?? 0);
-  return { online: n(online), total: n(total), today: n(daily), users: n(users) };
+  const stats = { online: n(online), total: n(total), today: n(daily), users: n(users) };
+  for (const key of Object.values(FUNNEL)) stats[key] = 0;
+  for (const row of funnel.results ?? []) stats[FUNNEL[row.kind]] = Number(row.n);
+  return stats;
 }
 
 export async function onRequestGet({ env }) {

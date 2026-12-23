@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS daily (
 
 CREATE TABLE IF NOT EXISTS actions (
   id TEXT NOT NULL,
-  kind TEXT NOT NULL,           -- install | download | github
+  kind TEXT NOT NULL,           -- install | download | github | demo_start | demo_done | video
   at INTEGER NOT NULL,
   PRIMARY KEY (id, kind)
 );

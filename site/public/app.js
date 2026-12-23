@@ -171,6 +171,14 @@
     }
   }
   function track(kind) { send(kind); }
+  // Untuk aksi yang bisa terjadi berulang (demo diulang, video diputar lagi): kirim sekali per muatan halaman.
+  // Server memang sudah menghitung satu kali per pengunjung, ini hanya menghemat permintaan.
+  const trackedOnce = new Set();
+  function trackOnce(kind) {
+    if (trackedOnce.has(kind)) return;
+    trackedOnce.add(kind);
+    send(kind);
+  }
 
   let timer = null;
   function startBeat() {
@@ -200,8 +208,11 @@
     .then((r) => { if (r) setStat("stars", r.stargazers_count); })
     .catch(() => {});
 
+  // ---------- Video ----------
+  document.querySelector("[data-track-video]")?.addEventListener("play", () => trackOnce("video"));
+
   // ---------- Demo interaktif ----------
-  // Simulasi murni di browser: tidak ada yang dikirim ke relay atau ke /api/stats.
+  // Simulasi murni di browser: jawaban tidak dikirim ke mana pun. Hanya "demo_start" dan "demo_done" yang dicatat ke /api/stats.
   // Isi kartu adalah teks statis milik situs, jadi aman dirakit dengan innerHTML.
   const log = document.querySelector("[data-demo-log]");
   const screen = document.querySelector("[data-demo-screen]");
@@ -309,6 +320,8 @@
       if (me !== run) return;
       const s = STEPS[i];
       decisions.push(ok);
+      // Demo mulai sendiri saat terlihat, jadi yang dihitung "mencoba" adalah yang benar-benar menjawab.
+      if (i === 0) trackOnce("demo_start");
       screen.querySelectorAll(".b").forEach((b) => { b.disabled = true; });
       line(ok ? "t-ok" : "t-no", ok ? `  ✓ Disetujui dari HP. ${s.ok}` : `  ✕ Ditolak dari HP. ${s.no}`);
       await wait(600);
@@ -318,6 +331,7 @@
     }
 
     function done() {
+      trackOnce("demo_done");
       const yes = decisions.filter(Boolean).length;
       line("t-dim", `● Giliran selesai: ${yes} disetujui, ${decisions.length - yes} ditolak. Rekap dikirim ke HP.`);
       screen.innerHTML = `${head()}
