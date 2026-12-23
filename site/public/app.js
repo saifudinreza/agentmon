@@ -118,6 +118,12 @@
     if (typeof value !== "number" || !Number.isFinite(value)) return;
     const el = document.querySelector(`[data-stat="${name}"]`);
     if (!el) return;
+    // Angka kecil malah membuat situs tampak sepi: kotak baru tampil setelah melewati ambang data-min.
+    const box = el.closest(".stat");
+    const min = Number(box?.dataset.min ?? 0);
+    if (box) box.hidden = value < min;
+    const section = document.querySelector("[data-stats]");
+    if (section) section.hidden = !section.querySelector(".stat:not([hidden])");
     const from = shown[name];
     shown[name] = value;
     if (from === value) return;
@@ -150,7 +156,6 @@
     setStat("users", s.users);
   }
 
-  let apiDown = false;
   async function send(type) {
     try {
       const res = await fetch("/api/stats", {
@@ -161,13 +166,8 @@
       });
       if (!res.ok) throw new Error(String(res.status));
       render(await res.json());
-      apiDown = false;
     } catch {
-      if (!apiDown) {
-        apiDown = true;
-        const note = document.querySelector("[data-stats-note]");
-        if (note) note.textContent = "Statistik langsung sedang tidak tersedia.";
-      }
+      // Statistik hanya hiasan: kalau API mati, bagiannya tetap tersembunyi.
     }
   }
   function track(kind) { send(kind); }
@@ -199,4 +199,147 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((r) => { if (r) setStat("stars", r.stargazers_count); })
     .catch(() => {});
+
+  // ---------- Demo interaktif ----------
+  // Simulasi murni di browser: tidak ada yang dikirim ke relay atau ke /api/stats.
+  // Isi kartu adalah teks statis milik situs, jadi aman dirakit dengan innerHTML.
+  const log = document.querySelector("[data-demo-log]");
+  const screen = document.querySelector("[data-demo-screen]");
+  const toast = document.querySelector("[data-demo-toast]");
+  if (log && screen) {
+    const STEPS = [
+      {
+        ask: "Claude ingin mengubah src/api/user.ts",
+        title: "Claude mau mengubah <code>src/api/user.ts</code>",
+        risk: ["pill-mid", "Risiko sedang"],
+        diff: '<span class="del">- const limit = 10;</span><span class="add">+ const limit = Number(env.LIMIT ?? 10);</span><span class="ctx">  export function list() {</span>',
+        why: "Kenapa sedang: mengubah nilai yang dibaca dari pengaturan lingkungan.",
+        ok: "Edit diterapkan. Claude lanjut menulis tes.",
+        no: "Claude membatalkan edit dan bertanya cara lain.",
+      },
+      {
+        ask: "Claude ingin menjalankan: rm -rf ./uploads",
+        title: "Claude mau menjalankan perintah",
+        risk: ["pill-high", "Risiko tinggi"],
+        diff: '<span class="del">$ rm -rf ./uploads</span>',
+        why: "Kenapa tinggi: menghapus folder beserta isinya dan tidak bisa dibatalkan.",
+        high: true,
+        ok: "Folder uploads dihapus.",
+        no: "Perintah dibatalkan. Folder uploads aman.",
+      },
+      {
+        ask: "Claude ingin mengubah README.md",
+        title: "Claude mau mengubah <code>README.md</code>",
+        risk: ["pill-low", "Risiko rendah"],
+        diff: '<span class="ctx">  ## Konfigurasi</span><span class="add">+ LIMIT: jumlah data per halaman (bawaan 10).</span>',
+        why: "Kenapa rendah: hanya dokumentasi, tidak menyentuh kode.",
+        ok: "README diperbarui. Selesai!",
+        no: "README tidak diubah. Selesai!",
+      },
+    ];
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 150) : ms));
+    let run = 0; // naik setiap demo diulang, supaya timer lama berhenti sendiri
+    let decisions = [];
+
+    function line(cls, text) {
+      const li = document.createElement("li");
+      li.className = cls;
+      li.textContent = text;
+      log.appendChild(li);
+      log.scrollTop = log.scrollHeight;
+    }
+    function head() {
+      return '<div class="ph-head"><span class="dot ok"></span> Laptop saya &middot; Online</div>';
+    }
+    function buzz() {
+      if (!toast) return;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    async function start() {
+      const me = ++run;
+      decisions = [];
+      log.textContent = "";
+      screen.innerHTML = `${head()}<p class="demo-count">Belum ada izin yang menunggu.</p>`;
+      line("t-cmd", '$ claude "tambah batas data per halaman di API user"');
+      await wait(700);
+      if (me === run) step(me, 0);
+    }
+
+    async function step(me, i) {
+      const s = STEPS[i];
+      line("t-dim", `● ${s.ask}`);
+      await wait(500);
+      if (me !== run) return;
+      line("t-wait", "  ⏳ Menunggu jawaban dari HP…");
+      buzz();
+      screen.innerHTML = `${head()}
+        <p class="demo-count">Izin ${i + 1} dari ${STEPS.length}</p>
+        <div class="card-approval">
+          <div class="ca-top"><span class="pill pill-wait">Menunggu Anda</span><span class="pill ${s.risk[0]}">${s.risk[1]}</span></div>
+          <p class="ca-title">${s.title}</p>
+          <pre class="diff">${s.diff}</pre>
+          <p class="ca-why">${s.why}</p>
+          <div class="ca-actions">
+            <button type="button" class="b b-deny">Tolak</button>
+            <button type="button" class="b b-ok">Setujui</button>
+          </div>
+        </div>`;
+      const okBtn = screen.querySelector(".b-ok");
+      const noBtn = screen.querySelector(".b-deny");
+      let armed = false;
+      okBtn.addEventListener("click", () => {
+        if (s.high && !armed) {
+          // Sama seperti aplikasi aslinya: risiko tinggi butuh ketukan kedua, aktif setelah 0,7 detik.
+          armed = true;
+          okBtn.textContent = "Yakin? Ketuk lagi";
+          okBtn.classList.add("confirm");
+          okBtn.disabled = true;
+          setTimeout(() => { okBtn.disabled = false; }, 700);
+          return;
+        }
+        answer(me, i, true);
+      });
+      noBtn.addEventListener("click", () => answer(me, i, false));
+    }
+
+    async function answer(me, i, ok) {
+      if (me !== run) return;
+      const s = STEPS[i];
+      decisions.push(ok);
+      screen.querySelectorAll(".b").forEach((b) => { b.disabled = true; });
+      line(ok ? "t-ok" : "t-no", ok ? `  ✓ Disetujui dari HP. ${s.ok}` : `  ✕ Ditolak dari HP. ${s.no}`);
+      await wait(600);
+      if (me !== run) return;
+      if (i + 1 < STEPS.length) step(me, i + 1);
+      else done();
+    }
+
+    function done() {
+      const yes = decisions.filter(Boolean).length;
+      line("t-dim", `● Giliran selesai: ${yes} disetujui, ${decisions.length - yes} ditolak. Rekap dikirim ke HP.`);
+      screen.innerHTML = `${head()}
+        <div class="demo-done">
+          <img src="/assets/logo.png" alt="" width="84" height="84">
+          <h3>Begitu saja!</h3>
+          <p>${decisions.length} keputusan, semuanya dari HP. Claude tidak pernah mengubah apa pun tanpa izin Anda.</p>
+          <a class="btn" href="#unduh">Pasang gratis</a>
+          <button type="button" class="linkbtn" data-demo-restart>Ulangi demo</button>
+        </div>`;
+      screen.querySelector("[data-demo-restart]").addEventListener("click", start);
+    }
+
+    // Mulai saat bagian demo terlihat, supaya pengunjung melihatnya dari awal.
+    const demo = document.getElementById("demo");
+    if ("IntersectionObserver" in window && demo) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) { io.disconnect(); start(); }
+      }, { threshold: 0.35 });
+      io.observe(demo);
+    } else {
+      start();
+    }
+  }
 })();
