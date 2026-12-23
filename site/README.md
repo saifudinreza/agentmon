@@ -20,6 +20,13 @@ site/
 - Selama tab terlihat, browser mengirim detak ke `/api/stats` setiap 15 detik. **Online** = detak dalam 45 detik terakhir; saat tab ditutup, `sendBeacon` langsung mengurangi angkanya.
 - **Sudah mengunduh / memasang** = jumlah pengunjung unik yang menekan *Unduh ZIP* atau menyalin perintah `git clone`. Ini perkiraan minat, bukan jumlah instalasi yang terbukti.
 - Bintang GitHub diambil langsung dari API publik GitHub.
+- Corong minat, hanya untuk pemilik (tidak ditampilkan di situs), dibaca lewat `GET /api/stats`. Semuanya jumlah pengunjung unik:
+  - `demoStarted`: menjawab izin pertama di demo. Demo mulai sendiri saat terlihat, jadi yang hanya menggulir lewat tidak terhitung.
+  - `demoDone`: menyelesaikan ketiga izin di demo.
+  - `videoPlays`: memutar video.
+  - `githubClicks`: membuka repo GitHub.
+
+  Contoh: `curl -s https://agentmon-site.pages.dev/api/stats`.
 - Angka bisa digelembungkan orang iseng (tidak ada login); cukup untuk etalase, jangan dipakai sebagai data bisnis.
 
 ## Mencoba di laptop
